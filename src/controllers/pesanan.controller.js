@@ -1,6 +1,22 @@
 const pesananModel = require('../models/pesanan.model');
 
 class PesananController {
+    async list(req, res, next) {
+        const kataKunci = req.query.kata_kunci ? String(req.query.kata_kunci).trim() : null;
+        const statusPesanan = req.query.status ? String(req.query.status).trim() : null;
+
+        try {
+            const data = await pesananModel.findByClient(req.user.id_pengguna, kataKunci, statusPesanan);
+            return res.status(200).json({
+                status: 'success',
+                total: data.length,
+                data
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
     async create(req, res, next) {
         const { id_jasa, batas_waktu } = req.body;
         if (!id_jasa || !batas_waktu) {

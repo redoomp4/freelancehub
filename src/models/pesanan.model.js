@@ -1,6 +1,15 @@
 const pool = require('../config/db');
 
 class PesananModel {
+    async findByClient(idKlien, kataKunci, statusPesanan) {
+        const [results] = await pool.query('CALL mencari_pesanan(?, ?, ?)', [
+            idKlien,
+            kataKunci,
+            statusPesanan
+        ]);
+        return results[0] || [];
+    }
+
     async create(idKlien, idJasa, batasWaktu) {
         const [results] = await pool.query('CALL membuat_pesanan(?, ?, ?)', [
             idKlien,

@@ -150,6 +150,20 @@
       ]
     },
     {
+      "name": "5b. Cek Riwayat & Status Pesanan Klien (GET /api/pesanan)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/pesanan",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "pesanan"]
+        }
+      }
+    },
+    {
       "name": "6. Konfirmasi Penyelesaian Pesanan (PATCH /api/pesanan/:id)",
       "request": {
         "method": "PATCH",

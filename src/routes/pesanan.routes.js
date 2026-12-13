@@ -4,6 +4,9 @@ const { authenticateToken, authorizeRole } = require('../middlewares/auth.middle
 
 const router = express.Router();
 
+// GET /api/pesanan - Melihat daftar/status pesanan milik Klien yang login
+router.get('/', authenticateToken, authorizeRole('Klien'), (req, res, next) => pesananController.list(req, res, next));
+
 // POST /api/pesanan - Use Case: Membuat Pesanan Jasa Freelancer
 router.post('/', authenticateToken, authorizeRole('Klien'), (req, res, next) => pesananController.create(req, res, next));
 

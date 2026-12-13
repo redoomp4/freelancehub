@@ -20,7 +20,8 @@ RESTful API untuk platform **AI FreelanceHub** berbasis **Express.js (`Routes �
 │   ├── freelance_View&index.sql # 6 Views + B-Tree & Fulltext Index
 │   ├── freelance_Trigger.sql    # 4 Trigger otomasi audit ke log_aktivitas
 │   ├── freelance_Procedure.sql  # Stored Procedures + Transaction (COMMIT/ROLLBACK)
-│   ├── freelance_Grant.sql      # Least Privilege (api_freelancer)
+│   ├── freelance_Grant.sql      # Least Privilege (api_freelancer - 10 SP)
+│   ├── freelance_Explain.sql    # Analisis EXPLAIN (B+Tree Index vs Full Scan)
 │   └── freelance_Test_WhiteBlackBox.sql
 ├── docs/                        # ERD, Use Case, Cheat Sheet Presentasi, & Laporan Test Case
 ├── postman/                     # Koleksi Postman siap import
@@ -63,6 +64,6 @@ RESTful API untuk platform **AI FreelanceHub** berbasis **Express.js (`Routes �
 | Login JWT | `POST` | `/api/auth/login` | Publik |
 | Mencari Jasa Freelancer | `GET` | `/api/jasa` | Publik |
 | Rekomendasi Jasa AI | `POST` | `/api/rekomendasi` | Klien (JWT) |
-| Membuat Pesanan Jasa | `POST` | `/api/pesanan` | Klien (JWT) |
+| Membuat & Cek Pesanan Jasa | `POST`, `GET` | `/api/pesanan` | Klien (JWT) |
 | Konfirmasi Selesai & Rating | `PATCH` | `/api/pesanan/:id` | Klien (JWT) |
 | Hapus Akun (Demo Cascade) | `DELETE` | `/api/pengguna/:id` | Pemilik (JWT) |

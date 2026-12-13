@@ -15,8 +15,9 @@ GRANT EXECUTE ON PROCEDURE freelancehub.mencari_jasa_paginated TO 'api_freelance
 -- Use Case 2: Mendapatkan Rekomendasi Jasa Freelancer
 GRANT EXECUTE ON PROCEDURE freelancehub.mendapatkan_rekomendasi TO 'api_freelancer'@'localhost';
 
--- Use Case 3: Membuat Pesanan Jasa Freelancer
+-- Use Case 3: Membuat & Melihat Pesanan Jasa Freelancer
 GRANT EXECUTE ON PROCEDURE freelancehub.membuat_pesanan TO 'api_freelancer'@'localhost';
+GRANT EXECUTE ON PROCEDURE freelancehub.mencari_pesanan TO 'api_freelancer'@'localhost';
 
 -- Use Case 4: Mengkonfirmasi Penyelesaian Pesanan
 GRANT EXECUTE ON PROCEDURE freelancehub.mengkonfirmasi_pesanan TO 'api_freelancer'@'localhost';

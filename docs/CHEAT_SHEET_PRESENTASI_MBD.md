@@ -16,8 +16,8 @@ Sistem Anda memiliki **1 Aktor Utama (`Klien`)** di Use Case (`UseCase.drawio.pn
    Klien mencari jasa berdasarkan kata kunci dan batas harga maksimal (mendukung pagination `page` & `limit`).
 4. **Use Case 2 — Mendapatkan Rekomendasi Jasa Freelancer (`POST /api/rekomendasi`)**  
    Klien mengirim `id_kategori` (misal `1`), sistem memilih jasa terbaik berdasarkan rata-rata rating tertinggi lalu harga termurah, dan menyimpannya ke tabel `rekomendasi_ai`.
-5. **Use Case 3 — Membuat Pesanan Jasa Freelancer (`POST /api/pesanan`)**  
-   Klien memilih `id_jasa` dan `batas_waktu` untuk membuat pesanan baru. Total harga diambil otomatis lewat fungsi `hitung_total_harga(id_jasa)`.
+5. **Use Case 3 — Membuat & Mengecek Pesanan Jasa (`POST /api/pesanan` & `GET /api/pesanan`)**  
+   Klien memilih `id_jasa` dan `batas_waktu` untuk membuat pesanan baru (`hitung_total_harga(id_jasa)`), lalu dapat mengecek daftar & status pesanannya sendiri lewat `GET /api/pesanan` (`CALL mencari_pesanan`).
 6. **Use Case 4 — Mengkonfirmasi Penyelesaian Pesanan (`PATCH /api/pesanan/:id`)**  
    Klien mengirim `{ "status": "Selesai" }` untuk menyelesaikan pesanan yang berstatus `'Diproses'`.
 7. **Use Case 5 — Memberikan Rating Skor (`PATCH /api/pesanan/:id`)**  
@@ -70,8 +70,12 @@ Saat diminta membuka VS Code, tunjukkan alur 3 lapis di folder `src/`:
      - `trg_pesanan_after_insert` (`AFTER INSERT ON pesanan`)
      - `trg_pesanan_after_update` (`AFTER UPDATE ON pesanan`)
      - `trg_pengguna_before_delete` (`BEFORE DELETE ON pengguna` — mencatat jumlah jasa & pesanan yang ikut terhapus oleh `ON DELETE CASCADE`).
-5. **User Privilege (`freelance_Grant.sql`):**
-   - Express **tidak** login sebagai `root`, melainkan user `api_freelancer`@`localhost` dengan prinsip **Least Privilege**: hanya diberi hak **`GRANT EXECUTE`** pada 9 Stored Procedure yang dipakai Use Case API, sehingga tidak bisa langsung `SELECT`, `DROP TABLE`, atau `DELETE` tabel fisik.
+5. **User Privilege, `SECURITY DEFINER`, & Konsep Row-Level Security (RLS) (`sql/freelance_Grant.sql`):**
+   - **Least Privilege:** Express **tidak** login sebagai `root`, melainkan user `api_freelancer`@`localhost` yang hanya diberi hak **`GRANT EXECUTE`** pada **10 Stored Procedure** Use Case API (tanpa akses langsung `SELECT`, `DELETE`, atau `DROP TABLE` ke tabel fisik).
+   - **`SECURITY DEFINER`:** Di MySQL, Stored Procedure secara default berjalan dengan `SQL SECURITY DEFINER` (hak akses pembuat prosedur/admin). Itulah sebabnya `api_freelancer` tetap bisa memproses transaksi lewat `CALL` tanpa perlu diberi akses langsung ke tabel fisik!
+   - **Konsep Row-Level Security (RLS):** Setiap endpoint terproteksi mengambil `req.user.id_pengguna` langsung dari token JWT dan meneruskannya ke klausa `WHERE id_pengguna = id_klien` (pada `mencari_pesanan`, `mengkonfirmasi_pesanan`, `memberikan_rating`), sehingga Klien A tidak pernah bisa melihat atau mengubah baris pesanan milik Klien B.
+6. **Query Optimization & `EXPLAIN` (`sql/freelance_Explain.sql`):**
+   - File khusus `sql/freelance_Explain.sql` membuktikan perbedaan performa menggunakan **B+Tree Index** (`type: ref` / `range`) dibandingkan **Full Table Scan** (`IGNORE INDEX` → `type: ALL` + `Using filesort`) serta *View Merge* pada `view_daftar_jasa`.
 
 ---
 

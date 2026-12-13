@@ -63,10 +63,6 @@ SELECT * FROM view_login_pengguna;
 
 ## Membuat index
 CREATE INDEX idx_jasa_kategori_harga ON jasa(id_kategori, harga);
-EXPLAIN SELECT id_jasa FROM jasa WHERE harga <= 250000;
-
-
 CREATE INDEX idx_jasa_harga ON jasa(harga);
 CREATE FULLTEXT INDEX idx_jasa_fulltext ON jasa(nama_jasa, deskripsi);
-EXPLAIN SELECT id_jasa FROM jasa IGNORE INDEX (idx_jasa_kategori_harga, idx_jasa_harga) WHERE id_kategori = 1 ORDER BY harga;
 

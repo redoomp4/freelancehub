@@ -35,7 +35,7 @@ app.get('/', (req, res) => {
             membuat_akun_dan_hapus: 'POST /api/pengguna | DELETE /api/pengguna/:id',
             mencari_jasa: 'GET /api/jasa',
             rekomendasi_ai: 'POST /api/rekomendasi',
-            membuat_pesanan: 'POST /api/pesanan',
+            membuat_dan_cek_pesanan: 'GET /api/pesanan | POST /api/pesanan',
             konfirmasi_dan_rating: 'PATCH /api/pesanan/:id'
         }
     });

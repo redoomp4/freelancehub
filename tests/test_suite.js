@@ -237,13 +237,14 @@ async function runTests() {
         const apiJasaId = resApiJasa[0][0].id_jasa;
         cleanupLogRefIds.push(apiJasaId);
 
-        // Use Case 3, 4, 5: Membuat Pesanan -> Konfirmasi Selesai -> Memberikan Rating
+        // Use Case 3, 4, 5: Membuat Pesanan -> Cek Pesanan (GET) -> Konfirmasi Selesai -> Memberikan Rating
         const postPes = await apiReq(baseUrl, 'POST', '/api/pesanan', { id_jasa: apiJasaId, batas_waktu: futureDate }, tokenKl);
         const apiPesId = postPes.body.data.id_pesanan;
         cleanupLogRefIds.push(apiPesId);
+        const getPes = await apiReq(baseUrl, 'GET', '/api/pesanan', null, tokenKl);
         const patchDone = await apiReq(baseUrl, 'PATCH', `/api/pesanan/${apiPesId}`, { status: 'Selesai' }, tokenKl);
         const patchRate = await apiReq(baseUrl, 'PATCH', `/api/pesanan/${apiPesId}`, { skor_rating: 5.0 }, tokenKl);
-        recordResult('REST API (Use Case 3-5)', 'API-UC35-01', 'POST /api/pesanan -> PATCH Selesai -> PATCH Rating', postPes.status === 201 && patchDone.status === 200 && patchRate.status === 200);
+        recordResult('REST API (Use Case 3-5)', 'API-UC35-01', 'POST & GET /api/pesanan -> PATCH Selesai -> PATCH Rating', postPes.status === 201 && getPes.status === 200 && getPes.body.total >= 1 && patchDone.status === 200 && patchRate.status === 200);
 
         // Demo Cascade Delete Freelancer via API (DELETE /api/pengguna/:id)
         const delApiFl = await apiReq(baseUrl, 'DELETE', `/api/pengguna/${apiFlId}`, null, tokenFl);
