@@ -1,7 +1,6 @@
 CREATE DATABASE freelancehub;
 USE freelancehub;
 
-##Membuat Tabel
 CREATE TABLE pengguna (
  id_pengguna INT AUTO_INCREMENT PRIMARY KEY,
  nama VARCHAR(100) NOT NULL,
@@ -58,8 +57,6 @@ CREATE TABLE log_aktivitas (
  waktu_kejadian TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-##Isi dalam tabelnya
-
 INSERT INTO pengguna (nama,email,kata_sandi,peran) VALUES
 ('Muhammad Ridho','ridho@gmail.com',SHA2('123456',256),'Freelancer'),
 ('Andi Saputra','andi@gmail.com',SHA2('123456',256),'Freelancer'),
@@ -77,7 +74,3 @@ INSERT INTO jasa (id_pengguna,id_kategori,nama_jasa,deskripsi,harga) VALUES
 (1,3,'Desain Logo Profesional','Membuat logo profesional untuk bisnis dan startup',200000),
 (2,4,'Pembuatan Aplikasi Android','Membuat aplikasi Android sesuai kebutuhan bisnis',1500000),
 (3,5,'Jasa Digital Marketing','Membantu meningkatkan pemasaran bisnis melalui media digital',600000);
-
-
-
-#DROP DATABASE IF EXISTS freelancehub;

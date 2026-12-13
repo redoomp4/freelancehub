@@ -60,10 +60,10 @@ RESTful API untuk platform **AI FreelanceHub** berbasis **Express.js (`Routes â†
 
 | Use Case | Method | Endpoint | Akses |
 | :--- | :---: | :--- | :---: |
-| Membuat Akun | `POST` | `/api/pengguna` | Publik |
-| Login JWT | `POST` | `/api/auth/login` | Publik |
-| Mencari Jasa Freelancer | `GET` | `/api/jasa` | Publik |
-| Rekomendasi Jasa AI | `POST` | `/api/rekomendasi` | Klien (JWT) |
-| Membuat & Cek Pesanan Jasa | `POST`, `GET` | `/api/pesanan` | Klien (JWT) |
-| Konfirmasi Selesai & Rating | `PATCH` | `/api/pesanan/:id` | Klien (JWT) |
-| Hapus Akun (Demo Cascade) | `DELETE` | `/api/pengguna/:id` | Pemilik (JWT) |
+| Membuat Akun | `POST` | `/pengguna` | Publik |
+| Login JWT | `POST` | `/login` | Publik |
+| Mencari Jasa Freelancer | `GET` | `/jasa` | Publik |
+| Rekomendasi Jasa AI | `POST` | `/rekomendasi` | Klien (JWT) |
+| Membuat & Cek Pesanan Jasa | `POST`, `GET` | `/pesanan` | Klien (JWT) |
+| Konfirmasi Selesai & Rating | `PATCH` | `/pesanan/:id_pesanan` | Klien (JWT) |
+| Hapus Akun (Demo Cascade) | `DELETE` | `/pengguna/:id_pengguna` | Pemilik (JWT) |

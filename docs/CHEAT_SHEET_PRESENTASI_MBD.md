@@ -1,6 +1,6 @@
-# Cheat Sheet & Panduan Presentasi Jalur Langit MBD — AI FreelanceHub
+# Cheat Sheet & Panduan Presentasi Jalur Langit MBD â€” AI FreelanceHub
 
-Panduan ini disusun khusus untuk presentasi **AI FreelanceHub** (Express.js + MySQL) sesuai **Use Case (`UseCase.drawio.png`)**, **ERD (`UML AI FREELANCE HUB.drawio`)**, dan arsitektur **Routes → Controller → Model → Stored Procedure**.
+Panduan ini disusun khusus untuk presentasi **AI FreelanceHub** (Express.js + MySQL) sesuai **Use Case (`UseCase.drawio.png`)**, **ERD (`UML AI FREELANCE HUB.drawio`)**, dan arsitektur **Routes â†’ Controller â†’ Model â†’ Stored Procedure**.
 
 ---
 
@@ -8,36 +8,36 @@ Panduan ini disusun khusus untuk presentasi **AI FreelanceHub** (Express.js + My
 
 Sistem Anda memiliki **1 Aktor Utama (`Klien`)** di Use Case (`UseCase.drawio.png`) dengan **6 Use Case** (+ Login JWT & Demo Cascade Delete). Saat demo di Postman, jalankan urut dari atas ke bawah:
 
-1. **Use Case 6 — Membuat Akun (`POST /api/pengguna`)**  
+1. **Use Case 6 â€” Membuat Akun (`POST /pengguna`)**  
    Klien mendaftarkan akun baru (password langsung di-hash dengan `bcryptjs` di Controller sebelum disimpan oleh prosedur `membuat_akun`).
-2. **Autentikasi JWT (`POST /api/auth/login`)**  
+2. **Autentikasi JWT (`POST /login`)**  
    Klien login menggunakan email & kata sandi. Server mengembalikan **JWT `token`** untuk dipakai di header `Authorization: Bearer <token>` pada endpoint berikutnya.
-3. **Use Case 1 — Mencari Jasa Freelancer (`GET /api/jasa?kata_kunci=website&batas_harga=1000000`)**  
+3. **Use Case 1 â€” Mencari Jasa Freelancer (`GET /jasa?kata_kunci=website&batas_harga=1000000`)**  
    Klien mencari jasa berdasarkan kata kunci dan batas harga maksimal (mendukung pagination `page` & `limit`).
-4. **Use Case 2 — Mendapatkan Rekomendasi Jasa Freelancer (`POST /api/rekomendasi`)**  
+4. **Use Case 2 â€” Mendapatkan Rekomendasi Jasa Freelancer (`POST /rekomendasi`)**  
    Klien mengirim `id_kategori` (misal `1`), sistem memilih jasa terbaik berdasarkan rata-rata rating tertinggi lalu harga termurah, dan menyimpannya ke tabel `rekomendasi_ai`.
-5. **Use Case 3 — Membuat & Mengecek Pesanan Jasa (`POST /api/pesanan` & `GET /api/pesanan`)**  
-   Klien memilih `id_jasa` dan `batas_waktu` untuk membuat pesanan baru (`hitung_total_harga(id_jasa)`), lalu dapat mengecek daftar & status pesanannya sendiri lewat `GET /api/pesanan` (`CALL mencari_pesanan`).
-6. **Use Case 4 — Mengkonfirmasi Penyelesaian Pesanan (`PATCH /api/pesanan/:id`)**  
+5. **Use Case 3 â€” Membuat & Mengecek Pesanan Jasa (`POST /pesanan` & `GET /pesanan`)**  
+   Klien memilih `id_jasa` dan `batas_waktu` untuk membuat pesanan baru (`hitung_total_harga(id_jasa)`), lalu dapat mengecek daftar & status pesanannya sendiri lewat `GET /pesanan` (`CALL mencari_pesanan`).
+6. **Use Case 4 â€” Mengkonfirmasi Penyelesaian Pesanan (`PATCH /pesanan/:id_pesanan`)**  
    Klien mengirim `{ "status": "Selesai" }` untuk menyelesaikan pesanan yang berstatus `'Diproses'`.
-7. **Use Case 5 — Memberikan Rating Skor (`PATCH /api/pesanan/:id`)**  
+7. **Use Case 5 â€” Memberikan Rating Skor (`PATCH /pesanan/:id_pesanan`)**  
    Klien mengirim `{ "skor_rating": 5.0 }` untuk memberi nilai `1..5` pada pesanan yang sudah `'Selesai'`.
-8. **Demo Cascade Delete + Trigger (`DELETE /api/pengguna/:id`)**  
+8. **Demo Cascade Delete + Trigger (`DELETE /pengguna/:id_pengguna`)**  
    Menghapus akun akan otomatis menghapus jasa & pesanan terkait via `ON DELETE CASCADE`, sekaligus dicatat otomatis ke `log_aktivitas` oleh Trigger.
 
 > **JEBAKAN PAK BOWO SAAT TES POSTMAN!**
 > Jika Pak Bowo bertanya: *"Dapat `id_jasa` atau `id_pesanan` ini dari mana?"*
 > - **JANGAN JAWAB:** *"Dari tabel database, Pak!"*
-> - **JAWAB YANG BENAR:** *"Data `id_jasa` didapat dari **response JSON endpoint `GET /api/jasa`** (atau `POST /api/rekomendasi`) yang baru kita panggil sebelumnya, Pak. Lalu `id_pesanan` didapat dari **response body `POST /api/pesanan`** sebelumnya, sedangkan `id_klien` diambil otomatis dari **token JWT hasil `POST /api/auth/login`**."*
+> - **JAWAB YANG BENAR:** *"Data `id_jasa` didapat dari **response JSON endpoint `GET /jasa`** (atau `POST /rekomendasi`) yang baru kita panggil sebelumnya, Pak. Lalu `id_pesanan` didapat dari **response body `POST /pesanan`** sebelumnya, sedangkan `id_klien` diambil otomatis dari **token JWT hasil `POST /login`**."*
 
 ---
 
-## 2. Bedah Kode Express.js (`Routes → Controller → Model`)
+## 2. Bedah Kode Express.js (`Routes â†’ Controller â†’ Model`)
 
 Saat diminta membuka VS Code, tunjukkan alur 3 lapis di folder `src/`:
 
 * **Entry Point (`server.js`):**
-  Menyiapkan middleware keamanan (`helmet`, `cors`, `rateLimit`), `express.json()`, lalu memasang route `/api/auth`, `/api/pengguna`, `/api/jasa`, `/api/pesanan`, dan `/api/rekomendasi`, serta middleware `errorHandler` (`src/middlewares/error.middleware.js`).
+  Menyiapkan middleware keamanan (`helmet`, `cors`, `rateLimit`), `express.json()`, lalu memasang route `/login`, `/pengguna`, `/jasa`, `/pesanan`, dan `/rekomendasi`, serta middleware `errorHandler` (`src/middlewares/error.middleware.js`).
 * **Routes (`src/routes/*.routes.js`):**
   Peta navigasi URL. Tugasnya **hanya** memetakan HTTP Method (`GET`, `POST`, `PATCH`, `DELETE`) dan middleware autentikasi (`authenticateToken`, `authorizeRole('Klien')`) ke Controller.
 * **Controller (`src/controllers/*.controller.js`):**
@@ -69,13 +69,13 @@ Saat diminta membuka VS Code, tunjukkan alur 3 lapis di folder `src/`:
      - `trg_jasa_after_insert` (`AFTER INSERT ON jasa`)
      - `trg_pesanan_after_insert` (`AFTER INSERT ON pesanan`)
      - `trg_pesanan_after_update` (`AFTER UPDATE ON pesanan`)
-     - `trg_pengguna_before_delete` (`BEFORE DELETE ON pengguna` — mencatat jumlah jasa & pesanan yang ikut terhapus oleh `ON DELETE CASCADE`).
+     - `trg_pengguna_before_delete` (`BEFORE DELETE ON pengguna` â€” mencatat jumlah jasa & pesanan yang ikut terhapus oleh `ON DELETE CASCADE`).
 5. **User Privilege, `SECURITY DEFINER`, & Konsep Row-Level Security (RLS) (`sql/freelance_Grant.sql`):**
    - **Least Privilege:** Express **tidak** login sebagai `root`, melainkan user `api_freelancer`@`localhost` yang hanya diberi hak **`GRANT EXECUTE`** pada **10 Stored Procedure** Use Case API (tanpa akses langsung `SELECT`, `DELETE`, atau `DROP TABLE` ke tabel fisik).
    - **`SECURITY DEFINER`:** Di MySQL, Stored Procedure secara default berjalan dengan `SQL SECURITY DEFINER` (hak akses pembuat prosedur/admin). Itulah sebabnya `api_freelancer` tetap bisa memproses transaksi lewat `CALL` tanpa perlu diberi akses langsung ke tabel fisik!
    - **Konsep Row-Level Security (RLS):** Setiap endpoint terproteksi mengambil `req.user.id_pengguna` langsung dari token JWT dan meneruskannya ke klausa `WHERE id_pengguna = id_klien` (pada `mencari_pesanan`, `mengkonfirmasi_pesanan`, `memberikan_rating`), sehingga Klien A tidak pernah bisa melihat atau mengubah baris pesanan milik Klien B.
 6. **Query Optimization & `EXPLAIN` (`sql/freelance_Explain.sql`):**
-   - File khusus `sql/freelance_Explain.sql` membuktikan perbedaan performa menggunakan **B+Tree Index** (`type: ref` / `range`) dibandingkan **Full Table Scan** (`IGNORE INDEX` → `type: ALL` + `Using filesort`) serta *View Merge* pada `view_daftar_jasa`.
+   - File khusus `sql/freelance_Explain.sql` membuktikan perbedaan performa menggunakan **B+Tree Index** (`type: ref` / `range`) dibandingkan **Full Table Scan** (`IGNORE INDEX` â†’ `type: ALL` + `Using filesort`) serta *View Merge* pada `view_daftar_jasa`.
 
 ---
 
@@ -101,9 +101,9 @@ Saat diminta membuka VS Code, tunjukkan alur 3 lapis di folder `src/`:
 ## 5. FAQ Latihan Interview ala Pak Bowo (12 Pertanyaan Kunci)
 
 1. **Q: Coba jelaskan alur aplikasi kamu dari awal sampai akhir!**  
-   **A:** *"Klien daftar lewat `POST /api/pengguna` lalu login lewat `POST /api/auth/login` untuk mendapat token JWT. Klien mencari jasa lewat `GET /api/jasa`, atau minta rekomendasi lewat `POST /api/rekomendasi`. Setelah dapat `id_jasa`, Klien memesan lewat `POST /api/pesanan`. Setelah dikerjakan, Klien konfirmasi selesai dan memberi rating lewat `PATCH /api/pesanan/:id`."*
+   **A:** *"Klien daftar lewat `POST /pengguna` lalu login lewat `POST /login` untuk mendapat token JWT. Klien mencari jasa lewat `GET /jasa`, atau minta rekomendasi lewat `POST /rekomendasi`. Setelah dapat `id_jasa`, Klien memesan lewat `POST /pesanan`. Setelah dikerjakan, Klien konfirmasi selesai dan memberi rating lewat `PATCH /pesanan/:id_pesanan`."*
 2. **Q: ID jasa dan ID pesanan di Postman ini dapat dari mana?**  
-   **A:** *"`id_jasa` didapat dari response JSON `GET /api/jasa` atau `POST /api/rekomendasi`. `id_pesanan` didapat dari response `POST /api/pesanan`. Sedangkan `id_pengguna` Klien diambil otomatis oleh backend dari token JWT hasil `POST /api/auth/login`."*
+   **A:** *"`id_jasa` didapat dari response JSON `GET /jasa` atau `POST /rekomendasi`. `id_pesanan` didapat dari response `POST /pesanan`. Sedangkan `id_pengguna` Klien diambil otomatis oleh backend dari token JWT hasil `POST /login`."*
 3. **Q: Apa tugas file Routes, Controller, dan Model?**  
    **A:** *"Routes (`src/routes/`) memetakan method HTTP dan URL ke Controller. Controller (`src/controllers/`) membaca `req.body`/`req.query`/`req.params`, memvalidasi input, dan mengembalikan JSON + status HTTP. Model (`src/models/`) adalah satu-satunya layer yang memanggil Stored Procedure MySQL via `CALL`."*
 4. **Q: Kenapa pakai `VIEW` (`view_daftar_jasa`, `view_status_pesanan`)?**  
@@ -120,16 +120,16 @@ Saat diminta membuka VS Code, tunjukkan alur 3 lapis di folder `src/`:
    **A:** *"Di `freelance_Tabel.sql`, FK memakai `ON DELETE CASCADE` sehingga menghapus Freelancer lewat `menghapus_pengguna` otomatis menghapus seluruh `jasa` dan `pesanan` terkait. Sebelum terhapus, trigger `trg_pengguna_before_delete` mencatat jumlah data yang ikut terhapus ke `log_aktivitas`."*
 10. **Q: Kenapa `server.js` tidak koneksi database pakai `root`?**  
     **A:** *"Karena prinsip Least Privilege. File `freelance_Grant.sql` membuat user `api_freelancer` yang hanya diberi `GRANT EXECUTE` pada 9 Stored Procedure Use Case, tanpa akses `SELECT`, `DELETE`, atau `DROP TABLE` langsung ke tabel."*
-11. **Q: Kenapa endpoint tidak dinamai `/api/cari_jasa` atau `/api/buat_pesanan`?**  
-    **A:** *"Karena standar RESTful API menggunakan kata benda resource (`/api/jasa`, `/api/pesanan`, `/api/rekomendasi`, `/api/pengguna`), sedangkan aksinya dibedakan lewat HTTP Method (`GET`, `POST`, `PATCH`, `DELETE`)."*
+11. **Q: Kenapa endpoint tidak dinamai `/cari_jasa` atau `/buat_pesanan`?**  
+    **A:** *"Karena standar RESTful API menggunakan kata benda resource (`/jasa`, `/pesanan`, `/rekomendasi`, `/pengguna`), sedangkan aksinya dibedakan lewat HTTP Method (`GET`, `POST`, `PATCH`, `DELETE`)."*
 12. **Q: Bagaimana keamanan login di API kamu?**  
-    **A:** *"Password di-hash memakai `bcryptjs` saat daftar di `POST /api/pengguna`, lalu saat `POST /api/auth/login` server mengeluarkan token JWT yang diverifikasi middleware `authenticateToken` dan `authorizeRole('Klien')`."*
+    **A:** *"Password di-hash memakai `bcryptjs` saat daftar di `POST /pengguna`, lalu saat `POST /login` server mengeluarkan token JWT yang diverifikasi middleware `authenticateToken` dan `authorizeRole('Klien')`."*
 
 ---
 
 ## 6. Urutan Buka File Saat Presentasi (Checklist Cepat)
 1. **Postman:** Import `FreelanceHub_MBD.postman_collection.json`, jalankan berurutan nomor 1 s.d. 8.
-2. **VS Code — Routes:** Buka `src/routes/pesanan.routes.js` & `jasa.routes.js` (tunjukkan method + URL + middleware JWT).
-3. **VS Code — Controller:** Buka `src/controllers/pesanan.controller.js` (tunjukkan `req.body`, `req.params`, `req.user`, status `200/201/400`).
-4. **VS Code — Model:** Buka `src/models/pesanan.model.js` (tunjukkan panggilan `CALL ...`).
-5. **VS Code — SQL:** Buka `freelance_Procedure.sql` (tunjukkan `START TRANSACTION`, `FOR UPDATE`, `COMMIT`, `ROLLBACK`), `freelance_Function.sql`, `freelance_Trigger.sql`, `freelance_View&index.sql`, dan `freelance_Grant.sql`.
+2. **VS Code â€” Routes:** Buka `src/routes/pesanan.routes.js` & `jasa.routes.js` (tunjukkan method + URL + middleware JWT).
+3. **VS Code â€” Controller:** Buka `src/controllers/pesanan.controller.js` (tunjukkan `req.body`, `req.params`, `req.user`, status `200/201/400`).
+4. **VS Code â€” Model:** Buka `src/models/pesanan.model.js` (tunjukkan panggilan `CALL ...`).
+5. **VS Code â€” SQL:** Buka `freelance_Procedure.sql` (tunjukkan `START TRANSACTION`, `FOR UPDATE`, `COMMIT`, `ROLLBACK`), `freelance_Function.sql`, `freelance_Trigger.sql`, `freelance_View&index.sql`, dan `freelance_Grant.sql`.

@@ -39,7 +39,7 @@ class PesananController {
     }
 
     async update(req, res, next) {
-        const pesananId = Number(req.params.id);
+        const pesananId = Number(req.params.id_pesanan);
         if (isNaN(pesananId) || pesananId <= 0) {
             return res.status(400).json({ status: 'fail', message: 'ID pesanan tidak valid.' });
         }

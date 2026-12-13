@@ -33,7 +33,7 @@ class PenggunaController {
     }
 
     async remove(req, res, next) {
-        const targetId = Number(req.params.id);
+        const targetId = Number(req.params.id_pengguna);
         if (isNaN(targetId) || targetId <= 0) {
             return res.status(400).json({ status: 'fail', message: 'ID pengguna tidak valid.' });
         }

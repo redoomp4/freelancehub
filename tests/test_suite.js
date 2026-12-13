@@ -52,9 +52,6 @@ async function runTests() {
 
         console.log(`Terhubung ke MySQL (${process.env.DB_NAME || 'freelancehub'}) — Menjalankan Full White-Box & Black-Box Suite...\n`);
 
-        // ============================================================
-        // 1. BLACK-BOX & BOUNDARY TESTING: STORED FUNCTIONS
-        // ============================================================
         const [[fnEmail]] = await conn.query(
             `SELECT cek_email_terdaftar('ridho@gmail.com') AS ada, cek_email_terdaftar('no_${ts}@gmail.com') AS tidakAda`
         );
@@ -73,9 +70,6 @@ async function runTests() {
         const [[fnKat]] = await conn.query(`SELECT cek_kategori(1) AS ada, cek_kategori(99999) AS tdk, hitung_total_harga(1) AS hrg`);
         recordResult('Black-Box (Function)', 'BB-FN-04', 'cek_kategori & hitung_total_harga', fnKat.ada === 1 && fnKat.tdk === 0 && Number(fnKat.hrg) === 750000);
 
-        // ============================================================
-        // 2. WHITE-BOX TESTING: STORED PROCEDURES & TRIGGERS (SQL LAYER)
-        // ============================================================
         const flEmail = `fl.sql.${ts}@gmail.com`;
         const klEmail = `kl.sql.${ts}@gmail.com`;
 
@@ -188,77 +182,65 @@ async function runTests() {
 
         await conn.query(`CALL menghapus_pengguna(?)`, [klId]);
 
-        // ============================================================
-        // 3. END-TO-END REST API TESTING (SELARAS USE CASE + AUTH + CASCADE)
-        // ============================================================
         const apiFlEmail = `api.fl.${ts}@gmail.com`;
         const apiKlEmail = `api.kl.${ts}@gmail.com`;
 
-        // Security Header Helmet
         const rootRes = await apiReq(baseUrl, 'GET', '/');
         recordResult('Security (Express)', 'API-SEC-01', 'Helmet security header (x-content-type-options: nosniff)', rootRes.status === 200 && rootRes.headers.get('x-content-type-options') === 'nosniff');
 
-        // Use Case: Membuat Akun (POST /api/pengguna) -> bcrypt hash
-        const regFl = await apiReq(baseUrl, 'POST', '/api/pengguna', { nama: 'API Freelancer', email: apiFlEmail, kata_sandi: 'rahasia123', peran: 'Freelancer' });
-        const regKl = await apiReq(baseUrl, 'POST', '/api/pengguna', { nama: 'API Klien', email: apiKlEmail, kata_sandi: 'rahasia123', peran: 'Klien' });
+        const regFl = await apiReq(baseUrl, 'POST', '/pengguna', { nama: 'API Freelancer', email: apiFlEmail, kata_sandi: 'rahasia123', peran: 'Freelancer' });
+        const regKl = await apiReq(baseUrl, 'POST', '/pengguna', { nama: 'API Klien', email: apiKlEmail, kata_sandi: 'rahasia123', peran: 'Klien' });
         const apiFlId = regFl.body.data.id_pengguna;
         const apiKlId = regKl.body.data.id_pengguna;
         cleanupLogRefIds.push(apiFlId, apiKlId);
 
         const [[hashRow]] = await conn.query(`SELECT kata_sandi FROM pengguna WHERE id_pengguna = ?`, [apiFlId]);
-        recordResult('REST API (Use Case 6)', 'API-UC6-01', 'POST /api/pengguna buat akun & simpan bcrypt hash', regFl.status === 201 && regKl.status === 201 && hashRow.kata_sandi.startsWith('$2'));
+        recordResult('REST API (Use Case 6)', 'API-UC6-01', 'POST /pengguna buat akun & simpan bcrypt hash', regFl.status === 201 && regKl.status === 201 && hashRow.kata_sandi.startsWith('$2'));
 
-        // Login JWT & Error 401
-        const badLogin = await apiReq(baseUrl, 'POST', '/api/auth/login', { email: apiFlEmail, kata_sandi: 'salah' });
-        const loginFl = await apiReq(baseUrl, 'POST', '/api/auth/login', { email: apiFlEmail, kata_sandi: 'rahasia123' });
-        const loginKl = await apiReq(baseUrl, 'POST', '/api/auth/login', { email: apiKlEmail, kata_sandi: 'rahasia123' });
-        const loginLegacy = await apiReq(baseUrl, 'POST', '/api/auth/login', { email: 'siti@gmail.com', kata_sandi: '123456' });
+        const badLogin = await apiReq(baseUrl, 'POST', '/login', { email: apiFlEmail, kata_sandi: 'salah' });
+        const loginFl = await apiReq(baseUrl, 'POST', '/login', { email: apiFlEmail, kata_sandi: 'rahasia123' });
+        const loginKl = await apiReq(baseUrl, 'POST', '/login', { email: apiKlEmail, kata_sandi: 'rahasia123' });
+        const loginLegacy = await apiReq(baseUrl, 'POST', '/login', { email: 'siti@gmail.com', kata_sandi: '123456' });
         const tokenFl = loginFl.body.token;
         const tokenKl = loginKl.body.token;
-        recordResult('REST API (Auth)', 'API-AUTH-01', 'POST /api/auth/login (JWT bcrypt, legacy SHA2, & 401 salah sandi)', badLogin.status === 401 && loginFl.status === 200 && Boolean(tokenFl) && loginLegacy.status === 200);
+        recordResult('REST API (Auth)', 'API-AUTH-01', 'POST /login (JWT bcrypt, legacy SHA2, & 401 salah sandi)', badLogin.status === 401 && loginFl.status === 200 && Boolean(tokenFl) && loginLegacy.status === 200);
 
-        // Proteksi 401 tanpa token & 403 Freelancer mencoba memesan sebagai Klien
         const futureDate = new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10);
-        const noTok = await apiReq(baseUrl, 'POST', '/api/pesanan', { id_jasa: 1, batas_waktu: futureDate });
-        const wrongRole = await apiReq(baseUrl, 'POST', '/api/pesanan', { id_jasa: 1, batas_waktu: futureDate }, tokenFl);
+        const noTok = await apiReq(baseUrl, 'POST', '/pesanan', { id_jasa: 1, batas_waktu: futureDate });
+        const wrongRole = await apiReq(baseUrl, 'POST', '/pesanan', { id_jasa: 1, batas_waktu: futureDate }, tokenFl);
         recordResult('REST API (RBAC)', 'API-AUTH-02', 'Proteksi 401 tanpa token & 403 Freelancer tidak boleh buat pesanan Klien', noTok.status === 401 && wrongRole.status === 403);
 
-        // Use Case 1: Mencari Jasa Freelancer (GET /api/jasa)
-        const getJasaPage = await apiReq(baseUrl, 'GET', '/api/jasa?kata_kunci=website&batas_harga=1000000&page=1&limit=2');
-        const getJasaBad = await apiReq(baseUrl, 'GET', '/api/jasa?batas_harga=-10');
-        recordResult('REST API (Use Case 1)', 'API-UC1-01', 'GET /api/jasa (paginated 200 OK & validasi 400)', getJasaPage.status === 200 && getJasaPage.body.data.length <= 2 && getJasaBad.status === 400);
+        const getJasaPage = await apiReq(baseUrl, 'GET', '/jasa?kata_kunci=website&batas_harga=1000000&page=1&limit=2');
+        const getJasaBad = await apiReq(baseUrl, 'GET', '/jasa?batas_harga=-10');
+        recordResult('REST API (Use Case 1)', 'API-UC1-01', 'GET /jasa (paginated 200 OK & validasi 400)', getJasaPage.status === 200 && getJasaPage.body.data.length <= 2 && getJasaBad.status === 400);
 
-        // Use Case 2: Mendapatkan Rekomendasi Jasa Freelancer (POST /api/rekomendasi)
-        const postRek = await apiReq(baseUrl, 'POST', '/api/rekomendasi', { id_kategori: 1 }, tokenKl);
-        recordResult('REST API (Use Case 2)', 'API-UC2-01', 'POST /api/rekomendasi hasilkan rekomendasi & simpan ke rekomendasi_ai', postRek.status === 201 && Boolean(postRek.body.data.id_rekomendasi));
+        const postRek = await apiReq(baseUrl, 'POST', '/rekomendasi', { id_kategori: 1 }, tokenKl);
+        recordResult('REST API (Use Case 2)', 'API-UC2-01', 'POST /rekomendasi hasilkan rekomendasi & simpan ke rekomendasi_ai', postRek.status === 201 && Boolean(postRek.body.data.id_rekomendasi));
 
-        // Buat jasa untuk API Freelancer (via SQL) agar bisa dites cascade delete via API
         const [resApiJasa] = await conn.query(`CALL membuat_jasa(?, 1, ?, 'Jasa untuk uji API cascade', 300000)`, [apiFlId, `API Jasa ${ts}`]);
         const apiJasaId = resApiJasa[0][0].id_jasa;
         cleanupLogRefIds.push(apiJasaId);
 
-        // Use Case 3, 4, 5: Membuat Pesanan -> Cek Pesanan (GET) -> Konfirmasi Selesai -> Memberikan Rating
-        const postPes = await apiReq(baseUrl, 'POST', '/api/pesanan', { id_jasa: apiJasaId, batas_waktu: futureDate }, tokenKl);
+        const postPes = await apiReq(baseUrl, 'POST', '/pesanan', { id_jasa: apiJasaId, batas_waktu: futureDate }, tokenKl);
         const apiPesId = postPes.body.data.id_pesanan;
         cleanupLogRefIds.push(apiPesId);
-        const getPes = await apiReq(baseUrl, 'GET', '/api/pesanan', null, tokenKl);
-        const patchDone = await apiReq(baseUrl, 'PATCH', `/api/pesanan/${apiPesId}`, { status: 'Selesai' }, tokenKl);
-        const patchRate = await apiReq(baseUrl, 'PATCH', `/api/pesanan/${apiPesId}`, { skor_rating: 5.0 }, tokenKl);
-        recordResult('REST API (Use Case 3-5)', 'API-UC35-01', 'POST & GET /api/pesanan -> PATCH Selesai -> PATCH Rating', postPes.status === 201 && getPes.status === 200 && getPes.body.total >= 1 && patchDone.status === 200 && patchRate.status === 200);
+        const getPes = await apiReq(baseUrl, 'GET', '/pesanan', null, tokenKl);
+        const patchDone = await apiReq(baseUrl, 'PATCH', `/pesanan/${apiPesId}`, { status: 'Selesai' }, tokenKl);
+        const patchRate = await apiReq(baseUrl, 'PATCH', `/pesanan/${apiPesId}`, { skor_rating: 5.0 }, tokenKl);
+        recordResult('REST API (Use Case 3-5)', 'API-UC35-01', 'POST & GET /pesanan -> PATCH Selesai -> PATCH Rating', postPes.status === 201 && getPes.status === 200 && getPes.body.total >= 1 && patchDone.status === 200 && patchRate.status === 200);
 
-        // Demo Cascade Delete Freelancer via API (DELETE /api/pengguna/:id)
-        const delApiFl = await apiReq(baseUrl, 'DELETE', `/api/pengguna/${apiFlId}`, null, tokenFl);
+        const delApiFl = await apiReq(baseUrl, 'DELETE', `/pengguna/${apiFlId}`, null, tokenFl);
         const [[apiSisaJasa]] = await conn.query(`SELECT COUNT(*) AS cnt FROM jasa WHERE id_jasa = ?`, [apiJasaId]);
         const [[apiSisaPes]] = await conn.query(`SELECT COUNT(*) AS cnt FROM pesanan WHERE id_pesanan = ?`, [apiPesId]);
         const [[apiDelLog]] = await conn.query(`SELECT COUNT(*) AS cnt FROM log_aktivitas WHERE tabel_terkait = 'pengguna' AND id_referensi = ? AND aksi = 'DELETE'`, [apiFlId]);
         recordResult(
             'REST API (Cascade)',
             'API-DEL-01',
-            'DELETE /api/pengguna/:id cascade jasa+pesanan & catat log_aktivitas',
+            'DELETE /pengguna/:id_pengguna cascade jasa+pesanan & catat log_aktivitas',
             delApiFl.status === 200 && apiSisaJasa.cnt === 0 && apiSisaPes.cnt === 0 && apiDelLog.cnt === 1
         );
 
-        await apiReq(baseUrl, 'DELETE', `/api/pengguna/${apiKlId}`, null, tokenKl);
+        await apiReq(baseUrl, 'DELETE', `/pengguna/${apiKlId}`, null, tokenKl);
     } catch (err) {
         console.error('\n[ERROR EKSEKUSI TEST]:', err.message);
         process.exitCode = 1;

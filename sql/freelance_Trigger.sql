@@ -2,9 +2,6 @@ USE freelancehub;
 
 DELIMITER //
 
-## Trigger untuk otomasi pencatatan ke tabel lain (log_aktivitas)
-## Catatan: Validasi bisnis ditangani oleh FUNCTION & PROCEDURE, bukan TRIGGER.
-
 DROP TRIGGER IF EXISTS trg_rating_pesanan_selesai //
 DROP TRIGGER IF EXISTS trg_rating_pesanan_baru //
 DROP TRIGGER IF EXISTS trg_jasa_pemilik_baru //
@@ -14,7 +11,6 @@ DROP TRIGGER IF EXISTS trg_pesanan_after_insert //
 DROP TRIGGER IF EXISTS trg_pesanan_after_update //
 DROP TRIGGER IF EXISTS trg_pengguna_before_delete //
 
--- 1. Saat jasa baru ditambahkan -> otomatis mencatat ke tabel log_aktivitas
 CREATE TRIGGER trg_jasa_after_insert
 AFTER INSERT ON jasa FOR EACH ROW
 BEGIN
@@ -27,7 +23,6 @@ BEGIN
  );
 END //
 
--- 2. Saat pesanan baru dibuat -> otomatis mencatat ke tabel log_aktivitas
 CREATE TRIGGER trg_pesanan_after_insert
 AFTER INSERT ON pesanan FOR EACH ROW
 BEGIN
@@ -40,7 +35,6 @@ BEGIN
  );
 END //
 
--- 3. Saat status atau rating pesanan diperbarui -> otomatis mencatat ke tabel log_aktivitas
 CREATE TRIGGER trg_pesanan_after_update
 AFTER UPDATE ON pesanan FOR EACH ROW
 BEGIN
@@ -65,7 +59,6 @@ BEGIN
  END IF;
 END //
 
--- 4. Saat pengguna (Freelancer/Klien) dihapus -> otomatis mencatat log audit sebelum cascade delete menghapus jasa & pesanan terkait
 CREATE TRIGGER trg_pengguna_before_delete
 BEFORE DELETE ON pengguna FOR EACH ROW
 BEGIN
