@@ -1,0 +1,66 @@
+const pesananModel = require('../models/pesanan.model');
+
+class PesananController {
+    async create(req, res, next) {
+        const { id_jasa, batas_waktu } = req.body;
+        if (!id_jasa || !batas_waktu) {
+            return res.status(400).json({
+                status: 'fail',
+                message: 'Field id_jasa dan batas_waktu (YYYY-MM-DD) wajib diisi.'
+            });
+        }
+
+        try {
+            const data = await pesananModel.create(req.user.id_pengguna, Number(id_jasa), batas_waktu);
+            return res.status(201).json({
+                status: 'success',
+                message: 'Pesanan berhasil dibuat.',
+                data
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    async update(req, res, next) {
+        const pesananId = Number(req.params.id);
+        if (isNaN(pesananId) || pesananId <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'ID pesanan tidak valid.' });
+        }
+
+        const { status, skor_rating } = req.body;
+
+        try {
+            if (status === 'Selesai') {
+                const data = await pesananModel.confirmComplete(pesananId, req.user.id_pengguna);
+                return res.status(200).json({
+                    status: 'success',
+                    message: 'Pesanan berhasil dikonfirmasi Selesai.',
+                    data
+                });
+            }
+
+            if (skor_rating !== undefined) {
+                const ratingNum = Number(skor_rating);
+                if (isNaN(ratingNum)) {
+                    return res.status(400).json({ status: 'fail', message: 'skor_rating harus berupa angka.' });
+                }
+                const data = await pesananModel.giveRating(pesananId, req.user.id_pengguna, ratingNum);
+                return res.status(200).json({
+                    status: 'success',
+                    message: 'Rating berhasil diberikan.',
+                    data
+                });
+            }
+
+            return res.status(400).json({
+                status: 'fail',
+                message: 'Kirimkan status ("Selesai") atau skor_rating (1..5) pada body request.'
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+}
+
+module.exports = new PesananController();
