@@ -1,6 +1,6 @@
 # AI FreelanceHub — Manajemen Basis Data (MBD)
 
-RESTful API untuk platform **AI FreelanceHub** berbasis **Express.js (`Routes → Controllers → Models`)** dan **MySQL (`Stored Procedures`, `Functions`, `Views`, `Indexes`, `Triggers`, `ON DELETE CASCADE`, & `Least Privilege`)**.
+RESTful API untuk platform **AI FreelanceHub** berbasis **Express.js (`Routes → Controllers → Models`)** dan **MySQL (`Stored Procedures`, `Functions`, `Views`, `Indexes`, `Triggers`, & `Least Privilege`)**.
 
 ---
 
@@ -15,10 +15,10 @@ RESTful API untuk platform **AI FreelanceHub** berbasis **Express.js (`Routes �
 │   ├── controllers/             # Validasi HTTP, Bcrypt, JWT, & Response JSON
 │   └── models/                  # Eksekusi Stored Procedure (CALL ...)
 ├── sql/
-│   ├── freelance_Tabel.sql      # 5 Tabel inti ERD + log_aktivitas (ON DELETE CASCADE)
+│   ├── freelance_Tabel.sql      # 5 Tabel inti ERD + log_aktivitas
 │   ├── freelance_Function.sql   # 8 Fungsi validasi & kalkulasi
 │   ├── freelance_View&index.sql # 6 Views + B-Tree & Fulltext Index
-│   ├── freelance_Trigger.sql    # 4 Trigger otomasi audit ke log_aktivitas
+│   ├── freelance_Trigger.sql    # 5 Trigger otomasi (log_aktivitas & auto-delete terkait)
 │   ├── freelance_Procedure.sql  # Stored Procedures + Transaction (COMMIT/ROLLBACK)
 │   ├── freelance_Grant.sql      # Least Privilege (api_freelancer - 10 SP)
 │   ├── freelance_Explain.sql    # Analisis EXPLAIN (B+Tree Index vs Full Scan)

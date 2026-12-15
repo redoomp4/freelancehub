@@ -519,7 +519,7 @@ BEGIN
         peran_target AS peran,
         jumlah_jasa AS jasa_ikut_terhapus,
         jumlah_pesanan AS pesanan_ikut_terhapus,
-        'Pengguna beserta jasa dan pesanan terkait berhasil dihapus (CASCADE)' AS pesan;
+        'Pengguna beserta jasa dan pesanan terkait berhasil dihapus (via Trigger)' AS pesan;
 END //
 
         

@@ -22,7 +22,7 @@ CREATE TABLE jasa (
  deskripsi TEXT,
  harga DECIMAL(15,2) NOT NULL,
  CONSTRAINT chk_jasa_harga CHECK (harga > 0),
- FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE,
+ FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna),
  FOREIGN KEY (id_kategori) REFERENCES kategori(id_kategori)
 );
 
@@ -30,8 +30,8 @@ CREATE TABLE rekomendasi_ai (
  id_rekomendasi INT AUTO_INCREMENT PRIMARY KEY,
  id_pengguna INT NOT NULL,
  id_jasa INT NOT NULL,
- FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE,
- FOREIGN KEY (id_jasa) REFERENCES jasa(id_jasa) ON DELETE CASCADE
+ FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna),
+ FOREIGN KEY (id_jasa) REFERENCES jasa(id_jasa)
 );
 
 CREATE TABLE pesanan (
@@ -44,8 +44,8 @@ CREATE TABLE pesanan (
  skor_rating DECIMAL(2,1) NULL,
  status ENUM('Diproses','Selesai','Dibatalkan') NOT NULL DEFAULT 'Diproses',
  CONSTRAINT chk_pesanan_rating CHECK (skor_rating IS NULL OR skor_rating BETWEEN 1 AND 5),
- FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna) ON DELETE CASCADE,
- FOREIGN KEY (id_jasa) REFERENCES jasa(id_jasa) ON DELETE CASCADE
+ FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna),
+ FOREIGN KEY (id_jasa) REFERENCES jasa(id_jasa)
 );
 
 CREATE TABLE log_aktivitas (

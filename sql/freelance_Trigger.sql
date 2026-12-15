@@ -7,6 +7,7 @@ DROP TRIGGER IF EXISTS trg_rating_pesanan_baru //
 DROP TRIGGER IF EXISTS trg_jasa_pemilik_baru //
 DROP TRIGGER IF EXISTS trg_jasa_pemilik_ubah //
 DROP TRIGGER IF EXISTS trg_jasa_after_insert //
+DROP TRIGGER IF EXISTS trg_jasa_before_delete //
 DROP TRIGGER IF EXISTS trg_pesanan_after_insert //
 DROP TRIGGER IF EXISTS trg_pesanan_after_update //
 DROP TRIGGER IF EXISTS trg_pengguna_before_delete //
@@ -20,6 +21,27 @@ BEGIN
   NEW.id_jasa,
   'INSERT',
   CONCAT('Jasa baru ditambahkan: ', NEW.nama_jasa, ' (Harga: Rp', NEW.harga, ') oleh Freelancer ID ', NEW.id_pengguna)
+ );
+END //
+
+CREATE TRIGGER trg_jasa_before_delete
+BEFORE DELETE ON jasa FOR EACH ROW
+BEGIN
+ DECLARE jml_pesanan INT DEFAULT 0;
+
+ SELECT COUNT(*) INTO jml_pesanan
+ FROM pesanan
+ WHERE id_jasa = OLD.id_jasa;
+
+ DELETE FROM pesanan WHERE id_jasa = OLD.id_jasa;
+ DELETE FROM rekomendasi_ai WHERE id_jasa = OLD.id_jasa;
+
+ INSERT INTO log_aktivitas (tabel_terkait, id_referensi, aksi, keterangan)
+ VALUES (
+  'jasa',
+  OLD.id_jasa,
+  'DELETE',
+  CONCAT('Jasa ', OLD.nama_jasa, ' dihapus via Trigger bersama ', jml_pesanan, ' pesanan terkait.')
  );
 END //
 
@@ -74,12 +96,23 @@ BEGIN
  WHERE id_pengguna = OLD.id_pengguna
     OR id_jasa IN (SELECT id_jasa FROM jasa WHERE id_pengguna = OLD.id_pengguna);
 
+ DELETE FROM pesanan
+ WHERE id_pengguna = OLD.id_pengguna
+    OR id_jasa IN (SELECT id_jasa FROM jasa WHERE id_pengguna = OLD.id_pengguna);
+
+ DELETE FROM rekomendasi_ai
+ WHERE id_pengguna = OLD.id_pengguna
+    OR id_jasa IN (SELECT id_jasa FROM jasa WHERE id_pengguna = OLD.id_pengguna);
+
+ DELETE FROM jasa
+ WHERE id_pengguna = OLD.id_pengguna;
+
  INSERT INTO log_aktivitas (tabel_terkait, id_referensi, aksi, keterangan)
  VALUES (
   'pengguna',
   OLD.id_pengguna,
   'DELETE',
-  CONCAT('Pengguna ', OLD.nama, ' (', OLD.peran, ') dihapus. Cascade ikut menghapus ', jml_jasa, ' jasa dan ', jml_pesanan, ' pesanan terkait.')
+  CONCAT('Pengguna ', OLD.nama, ' (', OLD.peran, ') dihapus via Trigger bersama ', jml_jasa, ' jasa dan ', jml_pesanan, ' pesanan terkait.')
  );
 END //
 
