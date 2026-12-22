@@ -1,219 +1,579 @@
 {
   "info": {
-    "name": "AI FreelanceHub MBD (Use Case Flow)",
-    "description": "Koleksi Postman berurutan sesuai Use Case & ERD AI FreelanceHub",
+    "name": "AI FreelanceHub MBD (CRUD Lengkap & Use Case)",
+    "description": "Koleksi Postman lengkap AI FreelanceHub: alur utama Use Case Klien + CRUD penuh 5 tabel ERD & Auth Login/Logout",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
     { "key": "token", "value": "" },
+    { "key": "token_freelancer", "value": "" },
     { "key": "id_pengguna", "value": "" },
+    { "key": "id_kategori_uji", "value": "" },
     { "key": "id_jasa", "value": "1" },
-    { "key": "id_pesanan", "value": "" }
+    { "key": "id_jasa_fl", "value": "" },
+    { "key": "id_rekomendasi", "value": "" },
+    { "key": "id_pesanan", "value": "" },
+    { "key": "id_pesanan_batal", "value": "" }
   ],
   "item": [
     {
-      "name": "1. Membuat Akun Klien (POST /pengguna)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"nama\": \"Klien Demo MBD\",\n  \"email\": \"kliendemo@gmail.com\",\n  \"kata_sandi\": \"rahasia123\",\n  \"peran\": \"Klien\"\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/pengguna",
-          "host": ["{{baseUrl}}"],
-          "path": ["pengguna"]
-        }
-      },
-      "event": [
+      "name": "1. Alur Utama Use Case Klien",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const res = pm.response.json();",
-              "if (res.data && res.data.id_pengguna) { pm.collectionVariables.set('id_pengguna', res.data.id_pengguna); }"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "2. Login JWT Klien (POST /login)",
-      "request": {
-        "method": "POST",
-        "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"email\": \"kliendemo@gmail.com\",\n  \"kata_sandi\": \"rahasia123\"\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/login",
-          "host": ["{{baseUrl}}"],
-          "path": ["login"]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const res = pm.response.json();",
-              "if (res.token) { pm.collectionVariables.set('token', res.token); }",
-              "if (res.user && res.user.id_pengguna) { pm.collectionVariables.set('id_pengguna', res.user.id_pengguna); }"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "3. Mencari Jasa Freelancer (GET /jasa)",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{baseUrl}}/jasa?kata_kunci=website&batas_harga=1000000&page=1&limit=10",
-          "host": ["{{baseUrl}}"],
-          "path": ["jasa"],
-          "query": [
-            { "key": "kata_kunci", "value": "website" },
-            { "key": "batas_harga", "value": "1000000" },
-            { "key": "page", "value": "1" },
-            { "key": "limit", "value": "10" }
+          "name": "1. Membuat Akun Klien (POST /pengguna)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Klien Demo MBD\",\n  \"email\": \"kliendemo2@gmail.com\",\n  \"kata_sandi\": \"rahasia123\",\n  \"peran\": \"Klien\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pengguna",
+              "host": ["{{baseUrl}}"],
+              "path": ["pengguna"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id_pengguna) { pm.collectionVariables.set('id_pengguna', res.data.id_pengguna); }"
+                ]
+              }
+            }
           ]
-        }
-      },
-      "event": [
+        },
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const res = pm.response.json();",
-              "if (res.data && res.data.length > 0) { pm.collectionVariables.set('id_jasa', res.data[0].id_jasa); }"
-            ]
+          "name": "2. Login JWT Klien (POST /login)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"kliendemo2@gmail.com\",\n  \"kata_sandi\": \"rahasia123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.collectionVariables.set('token', res.token); }",
+                  "if (res.user && res.user.id_pengguna) { pm.collectionVariables.set('id_pengguna', res.user.id_pengguna); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Mencari Jasa Freelancer (GET /jasa)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/jasa?kata_kunci=website&batas_harga=1000000&page=1&limit=10",
+              "host": ["{{baseUrl}}"],
+              "path": ["jasa"],
+              "query": [
+                { "key": "kata_kunci", "value": "website" },
+                { "key": "batas_harga", "value": "1000000" },
+                { "key": "page", "value": "1" },
+                { "key": "limit", "value": "10" }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.length > 0) { pm.collectionVariables.set('id_jasa', res.data[0].id_jasa); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3b. Detail Jasa (GET /jasa/:id_jasa)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/jasa/{{id_jasa}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["jasa", "{{id_jasa}}"]
+            }
+          }
+        },
+        {
+          "name": "4. Dapatkan Rekomendasi Jasa (POST /rekomendasi)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_kategori\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/rekomendasi",
+              "host": ["{{baseUrl}}"],
+              "path": ["rekomendasi"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id_rekomendasi) { pm.collectionVariables.set('id_rekomendasi', res.data.id_rekomendasi); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Membuat Pesanan Jasa (POST /pesanan)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_jasa\": {{id_jasa}},\n  \"batas_waktu\": \"2027-01-15\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id_pesanan) { pm.collectionVariables.set('id_pesanan', res.data.id_pesanan); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5b. Cek Riwayat & Status Pesanan (GET /pesanan)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan"]
+            }
+          }
+        },
+        {
+          "name": "6. Konfirmasi Penyelesaian Pesanan (PATCH /pesanan/:id_pesanan)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Selesai\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pesanan/{{id_pesanan}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan", "{{id_pesanan}}"]
+            }
+          }
+        },
+        {
+          "name": "7. Memberikan Rating Skor (PATCH /pesanan/:id_pesanan)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"skor_rating\": 5.0\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pesanan/{{id_pesanan}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan", "{{id_pesanan}}"]
+            }
+          }
+        },
+        {
+          "name": "8. Logout Klien (POST /logout)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["logout"]
+            }
+          }
+        },
+        {
+          "name": "9. Demo Hard Delete + Cascade Akun (DELETE /pengguna/:id_pengguna)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengguna/{{id_pengguna}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pengguna", "{{id_pengguna}}"]
+            }
           }
         }
       ]
     },
     {
-      "name": "4. Dapatkan Rekomendasi Jasa (POST /rekomendasi)",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"id_kategori\": 1\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/rekomendasi",
-          "host": ["{{baseUrl}}"],
-          "path": ["rekomendasi"]
-        }
-      }
-    },
-    {
-      "name": "5. Membuat Pesanan Jasa (POST /pesanan)",
-      "request": {
-        "method": "POST",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"id_jasa\": {{id_jasa}},\n  \"batas_waktu\": \"2027-01-15\"\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/pesanan",
-          "host": ["{{baseUrl}}"],
-          "path": ["pesanan"]
-        }
-      },
-      "event": [
+      "name": "2. CRUD Lengkap (Kategori, Profil, Jasa Freelancer, Riwayat & Batal/Hapus)",
+      "item": [
         {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "const res = pm.response.json();",
-              "if (res.data && res.data.id_pesanan) { pm.collectionVariables.set('id_pesanan', res.data.id_pesanan); }"
-            ]
+          "name": "Profil Saya (GET /pengguna/me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengguna/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["pengguna", "me"]
+            }
+          }
+        },
+        {
+          "name": "Ubah Profil Saya (PUT /pengguna/:id_pengguna)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama\": \"Klien Demo MBD Edit\",\n  \"email\": \"kliendemo2@gmail.com\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pengguna/{{id_pengguna}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pengguna", "{{id_pengguna}}"]
+            }
+          }
+        },
+        {
+          "name": "Daftar Rekomendasi Saya (GET /rekomendasi)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rekomendasi",
+              "host": ["{{baseUrl}}"],
+              "path": ["rekomendasi"]
+            }
+          }
+        },
+        {
+          "name": "Hapus Rekomendasi (DELETE /rekomendasi/:id_rekomendasi)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rekomendasi/{{id_rekomendasi}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["rekomendasi", "{{id_rekomendasi}}"]
+            }
+          }
+        },
+        {
+          "name": "Buat Pesanan untuk Batal (POST /pesanan)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_jasa\": {{id_jasa}},\n  \"batas_waktu\": \"2027-01-20\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id_pesanan) { pm.collectionVariables.set('id_pesanan_batal', res.data.id_pesanan); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Batalkan Pesanan (PATCH /pesanan/:id_pesanan)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"Dibatalkan\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pesanan/{{id_pesanan_batal}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan", "{{id_pesanan_batal}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus Pesanan Dibatalkan (DELETE /pesanan/:id_pesanan)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan/{{id_pesanan_batal}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan", "{{id_pesanan_batal}}"]
+            }
+          }
+        },
+        {
+          "name": "Daftar Kategori (GET /kategori)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/kategori",
+              "host": ["{{baseUrl}}"],
+              "path": ["kategori"]
+            }
+          }
+        },
+        {
+          "name": "Tambah Kategori (POST /kategori)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama_kategori\": \"Data Science\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/kategori",
+              "host": ["{{baseUrl}}"],
+              "path": ["kategori"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id_kategori) { pm.collectionVariables.set('id_kategori_uji', res.data.id_kategori); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ubah Kategori (PUT /kategori/:id_kategori)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nama_kategori\": \"AI & Data Science\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/kategori/{{id_kategori_uji}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["kategori", "{{id_kategori_uji}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus Kategori Kosong (DELETE /kategori/:id_kategori)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/kategori/{{id_kategori_uji}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["kategori", "{{id_kategori_uji}}"]
+            }
+          }
+        },
+        {
+          "name": "Login JWT Freelancer (POST /login)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ridho@gmail.com\",\n  \"kata_sandi\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.collectionVariables.set('token_freelancer', res.token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tambah Jasa Freelancer (POST /jasa)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_freelancer}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_kategori\": 1,\n  \"nama_jasa\": \"Jasa API NodeJS\",\n  \"deskripsi\": \"Membuat REST API NodeJS dan MySQL\",\n  \"harga\": 450000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jasa",
+              "host": ["{{baseUrl}}"],
+              "path": ["jasa"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id_jasa) { pm.collectionVariables.set('id_jasa_fl', res.data.id_jasa); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Daftar Jasa Saya (GET /jasa/saya)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_freelancer}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/jasa/saya",
+              "host": ["{{baseUrl}}"],
+              "path": ["jasa", "saya"]
+            }
+          }
+        },
+        {
+          "name": "Ubah Jasa Saya (PUT /jasa/:id_jasa)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_freelancer}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_kategori\": 1,\n  \"nama_jasa\": \"Jasa API NodeJS Pro\",\n  \"deskripsi\": \"REST API lengkap dengan JWT\",\n  \"harga\": 550000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jasa/{{id_jasa_fl}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["jasa", "{{id_jasa_fl}}"]
+            }
+          }
+        },
+        {
+          "name": "Hapus Jasa Saya (DELETE /jasa/:id_jasa)",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_freelancer}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/jasa/{{id_jasa_fl}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["jasa", "{{id_jasa_fl}}"]
+            }
           }
         }
       ]
-    },
-    {
-      "name": "5b. Cek Riwayat & Status Pesanan (GET /pesanan)",
-      "request": {
-        "method": "GET",
-        "header": [
-          { "key": "Authorization", "value": "Bearer {{token}}" }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/pesanan",
-          "host": ["{{baseUrl}}"],
-          "path": ["pesanan"]
-        }
-      }
-    },
-    {
-      "name": "6. Konfirmasi Penyelesaian Pesanan (PATCH /pesanan/:id_pesanan)",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"status\": \"Selesai\"\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/pesanan/{{id_pesanan}}",
-          "host": ["{{baseUrl}}"],
-          "path": ["pesanan", "{{id_pesanan}}"]
-        }
-      }
-    },
-    {
-      "name": "7. Memberikan Rating Skor (PATCH /pesanan/:id_pesanan)",
-      "request": {
-        "method": "PATCH",
-        "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"skor_rating\": 5.0\n}"
-        },
-        "url": {
-          "raw": "{{baseUrl}}/pesanan/{{id_pesanan}}",
-          "host": ["{{baseUrl}}"],
-          "path": ["pesanan", "{{id_pesanan}}"]
-        }
-      }
-    },
-    {
-      "name": "8. Demo Cascade Delete Akun (DELETE /pengguna/:id_pengguna)",
-      "request": {
-        "method": "DELETE",
-        "header": [
-          { "key": "Authorization", "value": "Bearer {{token}}" }
-        ],
-        "url": {
-          "raw": "{{baseUrl}}/pengguna/{{id_pengguna}}",
-          "host": ["{{baseUrl}}"],
-          "path": ["pengguna", "{{id_pengguna}}"]
-        }
-      }
     }
   ]
 }
