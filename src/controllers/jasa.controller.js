@@ -60,6 +60,125 @@ class JasaController {
             return next(err);
         }
     }
+
+    async listMine(req, res, next) {
+        try {
+            const data = await jasaModel.findByFreelancer(req.user.id_pengguna);
+            return res.status(200).json({
+                status: 'success',
+                total: data.length,
+                data
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    async detail(req, res, next) {
+        const jasaId = Number(req.params.id_jasa);
+        if (isNaN(jasaId) || jasaId <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'ID jasa tidak valid.' });
+        }
+
+        try {
+            const data = await jasaModel.findById(jasaId);
+            return res.status(200).json({
+                status: 'success',
+                data
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    async create(req, res, next) {
+        const { id_kategori, nama_jasa, deskripsi, harga } = req.body;
+        const kategoriNum = Number(id_kategori);
+        const hargaNum = Number(harga);
+
+        if (!id_kategori || isNaN(kategoriNum) || kategoriNum <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'Field id_kategori harus berupa angka valid.' });
+        }
+        if (!nama_jasa || typeof nama_jasa !== 'string' || nama_jasa.trim() === '') {
+            return res.status(400).json({ status: 'fail', message: 'Field nama_jasa wajib diisi.' });
+        }
+        if (harga === undefined || isNaN(hargaNum) || hargaNum <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'Field harga harus berupa angka lebih dari 0.' });
+        }
+
+        try {
+            const data = await jasaModel.create(
+                req.user.id_pengguna,
+                kategoriNum,
+                nama_jasa.trim(),
+                deskripsi ? String(deskripsi).trim() : null,
+                hargaNum
+            );
+            return res.status(201).json({
+                status: 'success',
+                message: 'Jasa berhasil dibuat.',
+                data
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    async update(req, res, next) {
+        const jasaId = Number(req.params.id_jasa);
+        if (isNaN(jasaId) || jasaId <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'ID jasa tidak valid.' });
+        }
+
+        const { id_kategori, nama_jasa, deskripsi, harga } = req.body;
+        const kategoriNum = Number(id_kategori);
+        const hargaNum = Number(harga);
+
+        if (!id_kategori || isNaN(kategoriNum) || kategoriNum <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'Field id_kategori harus berupa angka valid.' });
+        }
+        if (!nama_jasa || typeof nama_jasa !== 'string' || nama_jasa.trim() === '') {
+            return res.status(400).json({ status: 'fail', message: 'Field nama_jasa wajib diisi.' });
+        }
+        if (harga === undefined || isNaN(hargaNum) || hargaNum <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'Field harga harus berupa angka lebih dari 0.' });
+        }
+
+        try {
+            const data = await jasaModel.update(
+                jasaId,
+                req.user.id_pengguna,
+                kategoriNum,
+                nama_jasa.trim(),
+                deskripsi ? String(deskripsi).trim() : null,
+                hargaNum
+            );
+            return res.status(200).json({
+                status: 'success',
+                message: 'Jasa berhasil diperbarui.',
+                data
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    async remove(req, res, next) {
+        const jasaId = Number(req.params.id_jasa);
+        if (isNaN(jasaId) || jasaId <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'ID jasa tidak valid.' });
+        }
+
+        try {
+            const data = await jasaModel.remove(jasaId, req.user.id_pengguna);
+            return res.status(200).json({
+                status: 'success',
+                data
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
 }
 
 module.exports = new JasaController();

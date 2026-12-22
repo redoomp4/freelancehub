@@ -35,6 +35,19 @@ class PesananModel {
         ]);
         return results[0][0];
     }
+
+    async cancel(idPesanan, idPelaku) {
+        const [results] = await pool.query('CALL membatalkan_pesanan(?, ?)', [
+            idPesanan,
+            idPelaku
+        ]);
+        return results[0][0];
+    }
+
+    async remove(idPesanan, idKlien) {
+        await pool.query('CALL menghapus_pesanan(?, ?)', [idPesanan, idKlien]);
+        return { id_pesanan_dihapus: idPesanan, pesan: 'Pesanan berhasil dihapus.' };
+    }
 }
 
 module.exports = new PesananModel();

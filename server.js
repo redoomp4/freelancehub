@@ -5,7 +5,10 @@ const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 
 const authRoutes = require('./src/routes/auth.routes');
+const authController = require('./src/controllers/auth.controller');
+const { authenticateToken } = require('./src/middlewares/auth.middleware');
 const penggunaRoutes = require('./src/routes/pengguna.routes');
+const kategoriRoutes = require('./src/routes/kategori.routes');
 const jasaRoutes = require('./src/routes/jasa.routes');
 const pesananRoutes = require('./src/routes/pesanan.routes');
 const rekomendasiRoutes = require('./src/routes/rekomendasi.routes');
@@ -29,17 +32,20 @@ app.get('/', (req, res) => {
         status: 'success',
         message: 'RESTful API FreelanceHub aktif',
         endpoints: {
-            login: 'POST /login',
-            pengguna: 'POST /pengguna | DELETE /pengguna/:id_pengguna',
-            jasa: 'GET /jasa',
-            rekomendasi: 'POST /rekomendasi',
-            pesanan: 'GET /pesanan | POST /pesanan | PATCH /pesanan/:id_pesanan'
+            auth: 'POST /login | POST /logout',
+            pengguna: 'GET /pengguna/me | POST /pengguna | PUT /pengguna/:id_pengguna | DELETE /pengguna/:id_pengguna',
+            kategori: 'GET /kategori | POST /kategori | PUT /kategori/:id_kategori | DELETE /kategori/:id_kategori',
+            jasa: 'GET /jasa | GET /jasa/saya | GET /jasa/:id_jasa | POST /jasa | PUT /jasa/:id_jasa | DELETE /jasa/:id_jasa',
+            rekomendasi: 'GET /rekomendasi | POST /rekomendasi | DELETE /rekomendasi/:id_rekomendasi',
+            pesanan: 'GET /pesanan | POST /pesanan | PATCH /pesanan/:id_pesanan | DELETE /pesanan/:id_pesanan'
         }
     });
 });
 
 app.use('/login', authRoutes);
+app.post('/logout', authenticateToken, (req, res, next) => authController.logout(req, res, next));
 app.use('/pengguna', penggunaRoutes);
+app.use('/kategori', kategoriRoutes);
 app.use('/jasa', jasaRoutes);
 app.use('/rekomendasi', rekomendasiRoutes);
 app.use('/pesanan', pesananRoutes);

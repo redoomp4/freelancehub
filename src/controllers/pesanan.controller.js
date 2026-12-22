@@ -48,6 +48,12 @@ class PesananController {
 
         try {
             if (status === 'Selesai') {
+                if (req.user.peran !== 'Klien') {
+                    return res.status(403).json({
+                        status: 'fail',
+                        message: 'Hanya klien yang dapat mengkonfirmasi penyelesaian pesanan.'
+                    });
+                }
                 const data = await pesananModel.confirmComplete(pesananId, req.user.id_pengguna);
                 return res.status(200).json({
                     status: 'success',
@@ -56,7 +62,22 @@ class PesananController {
                 });
             }
 
+            if (status === 'Dibatalkan') {
+                const data = await pesananModel.cancel(pesananId, req.user.id_pengguna);
+                return res.status(200).json({
+                    status: 'success',
+                    message: 'Pesanan berhasil dibatalkan.',
+                    data
+                });
+            }
+
             if (skor_rating !== undefined) {
+                if (req.user.peran !== 'Klien') {
+                    return res.status(403).json({
+                        status: 'fail',
+                        message: 'Hanya klien yang dapat memberikan rating.'
+                    });
+                }
                 const ratingNum = Number(skor_rating);
                 if (isNaN(ratingNum)) {
                     return res.status(400).json({ status: 'fail', message: 'skor_rating harus berupa angka.' });
@@ -71,7 +92,24 @@ class PesananController {
 
             return res.status(400).json({
                 status: 'fail',
-                message: 'Kirimkan status ("Selesai") atau skor_rating (1..5) pada body request.'
+                message: 'Kirimkan status ("Selesai" / "Dibatalkan") atau skor_rating (1..5) pada body request.'
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    async remove(req, res, next) {
+        const pesananId = Number(req.params.id_pesanan);
+        if (isNaN(pesananId) || pesananId <= 0) {
+            return res.status(400).json({ status: 'fail', message: 'ID pesanan tidak valid.' });
+        }
+
+        try {
+            const data = await pesananModel.remove(pesananId, req.user.id_pengguna);
+            return res.status(200).json({
+                status: 'success',
+                data
             });
         } catch (err) {
             return next(err);
