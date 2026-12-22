@@ -1,4 +1,4 @@
-CREATE DATABASE freelancehub;
+CREATE DATABASE IF NOT EXISTS freelancehub;
 USE freelancehub;
 
 CREATE TABLE pengguna (
@@ -44,6 +44,7 @@ CREATE TABLE pesanan (
  skor_rating DECIMAL(2,1) NULL,
  status ENUM('Diproses','Selesai','Dibatalkan') NOT NULL DEFAULT 'Diproses',
  CONSTRAINT chk_pesanan_rating CHECK (skor_rating IS NULL OR skor_rating BETWEEN 1 AND 5),
+ CONSTRAINT chk_pesanan_batas_waktu CHECK (batas_waktu >= tanggal_pesan),
  FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna),
  FOREIGN KEY (id_jasa) REFERENCES jasa(id_jasa)
 );
@@ -55,6 +56,15 @@ CREATE TABLE log_aktivitas (
  aksi ENUM('INSERT','UPDATE','DELETE') NOT NULL,
  keterangan TEXT NOT NULL,
  waktu_kejadian TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE revoked_token (
+ id_revoked INT AUTO_INCREMENT PRIMARY KEY,
+ jti VARCHAR(64) NOT NULL UNIQUE,
+ id_pengguna INT NOT NULL,
+ revoked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ expired_at DATETIME NOT NULL,
+ FOREIGN KEY (id_pengguna) REFERENCES pengguna(id_pengguna)
 );
 
 INSERT INTO pengguna (nama,email,kata_sandi,peran) VALUES
