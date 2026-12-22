@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const authModel = require('../models/auth.model');
 const penggunaModel = require('../models/pengguna.model');
 const { getJwtSecret } = require('../middlewares/auth.middleware');
 
@@ -41,7 +42,8 @@ class AuthController {
             const payload = {
                 id_pengguna: user.id_pengguna,
                 email: user.email,
-                peran: user.peran
+                peran: user.peran,
+                jti: crypto.randomUUID()
             };
             const token = jwt.sign(payload, getJwtSecret(), {
                 expiresIn: process.env.JWT_EXPIRES_IN || '24h'
@@ -57,6 +59,23 @@ class AuthController {
                     email: user.email,
                     peran: user.peran
                 }
+            });
+        } catch (err) {
+            return next(err);
+        }
+    }
+
+    async logout(req, res, next) {
+        try {
+            const expMs = req.user.exp ? req.user.exp * 1000 : Date.now() + 24 * 60 * 60 * 1000;
+            const d = new Date(expMs);
+            const pad = (n) => String(n).padStart(2, '0');
+            const expiredAt = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+
+            await authModel.revokeToken(req.user.jti, req.user.id_pengguna, expiredAt);
+            return res.status(200).json({
+                status: 'success',
+                message: 'Logout berhasil. Token telah dicabut di database.'
             });
         } catch (err) {
             return next(err);
