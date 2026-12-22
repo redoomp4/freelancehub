@@ -8,6 +8,7 @@ DROP TRIGGER IF EXISTS trg_jasa_pemilik_baru //
 DROP TRIGGER IF EXISTS trg_jasa_pemilik_ubah //
 DROP TRIGGER IF EXISTS trg_pengguna_after_insert //
 DROP TRIGGER IF EXISTS trg_rekomendasi_after_insert //
+DROP TRIGGER IF EXISTS trg_kategori_before_delete //
 DROP TRIGGER IF EXISTS trg_jasa_after_insert //
 DROP TRIGGER IF EXISTS trg_jasa_after_update //
 DROP TRIGGER IF EXISTS trg_jasa_before_delete //
@@ -37,6 +38,26 @@ BEGIN
   NEW.id_rekomendasi,
   'INSERT',
   CONCAT('Rekomendasi AI dibuat untuk Klien ID ', NEW.id_pengguna, ' -> Jasa ID ', NEW.id_jasa)
+ );
+END //
+
+CREATE TRIGGER trg_kategori_before_delete
+BEFORE DELETE ON kategori FOR EACH ROW
+BEGIN
+ DECLARE jml_jasa INT DEFAULT 0;
+
+ SELECT COUNT(*) INTO jml_jasa
+ FROM jasa
+ WHERE id_kategori = OLD.id_kategori;
+
+ DELETE FROM jasa WHERE id_kategori = OLD.id_kategori;
+
+ INSERT INTO log_aktivitas (tabel_terkait, id_referensi, aksi, keterangan)
+ VALUES (
+  'kategori',
+  OLD.id_kategori,
+  'DELETE',
+  CONCAT('Kategori ', OLD.nama_kategori, ' dihapus via Trigger bersama ', jml_jasa, ' jasa terkait.')
  );
 END //
 

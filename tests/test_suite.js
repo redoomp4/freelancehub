@@ -143,20 +143,31 @@ async function runTests() {
         const flFinishErr = await expectSqlError(() => conn.query(`CALL mengubah_status_pesanan(?, ?, 'Selesai')`, [pesId2, flId]), 'Hanya klien');
         recordResult('White-Box (Procedure)', 'WB-PR-11', 'double konfirmasi ditolak & freelancer ditolak menyelesaikan pesanan', doubleConfirmErr.ok && flFinishErr.ok);
 
-        const delActiveErr = await expectSqlError(() => conn.query(`CALL menghapus_pesanan(?, ?)`, [pesId2, klId]), 'batalkan dulu');
         const unrelatedCancelErr = await expectSqlError(() => conn.query(`CALL membatalkan_pesanan(?, 5)`, [pesId2]), 'tidak terkait');
         await conn.query(`CALL membatalkan_pesanan(?, ?)`, [pesId2, flId]);
         await conn.query(`CALL menghapus_pesanan(?, ?)`, [pesId2, klId]);
         const [[sisaPes2]] = await conn.query(`SELECT COUNT(*) AS cnt FROM pesanan WHERE id_pesanan = ?`, [pesId2]);
-        recordResult('White-Box (Procedure)', 'WB-PR-08', 'membatalkan_pesanan & menghapus_pesanan', delActiveErr.ok && unrelatedCancelErr.ok && sisaPes2.cnt === 0);
 
-        // menghapus_kategori
-        const usedKatErr = await expectSqlError(() => conn.query(`CALL menghapus_kategori(1)`), 'masih dipakai jasa');
+        const [resPesActive] = await conn.query(`CALL membuat_pesanan(?, ?, DATE_ADD(CURRENT_DATE, INTERVAL 4 DAY))`, [klId, jasaId]);
+        const pesIdActive = resPesActive[0][0].id_pesanan;
+        cleanupLogRefIds.push(pesIdActive);
+        await conn.query(`CALL menghapus_pesanan(?, ?)`, [pesIdActive, klId]);
+        const [[sisaPesActive]] = await conn.query(`SELECT COUNT(*) AS cnt FROM pesanan WHERE id_pesanan = ?`, [pesIdActive]);
+        recordResult('White-Box (Procedure)', 'WB-PR-08', 'membatalkan_pesanan & hard delete pesanan (Dibatalkan & Diproses)', unrelatedCancelErr.ok && sisaPes2.cnt === 0 && sisaPesActive.cnt === 0);
+
+        // menghapus_kategori (Hard Delete + Cascade ke jasa via trigger)
         const [insKat] = await conn.query(`INSERT INTO kategori (nama_kategori) VALUES (?)`, [`Kat Uji ${ts}`]);
         dummyKatId = insKat.insertId;
+        cleanupLogRefIds.push(dummyKatId);
+        const [resKatJasa] = await conn.query(`CALL membuat_jasa(?, ?, ?, 'Jasa ikut terhapus kategori', 150000)`, [flId, dummyKatId, `Jasa Kat ${ts}`]);
+        const katJasaId = resKatJasa[0][0].id_jasa;
+        cleanupLogRefIds.push(katJasaId);
         await conn.query(`CALL menghapus_kategori(?)`, [dummyKatId]);
+        const [[sisaKat]] = await conn.query(`SELECT COUNT(*) AS cnt FROM kategori WHERE id_kategori = ?`, [dummyKatId]);
+        const [[sisaKatJasa]] = await conn.query(`SELECT COUNT(*) AS cnt FROM jasa WHERE id_jasa = ?`, [katJasaId]);
+        const [[katDelLog]] = await conn.query(`SELECT COUNT(*) AS cnt FROM log_aktivitas WHERE tabel_terkait = 'kategori' AND id_referensi = ? AND aksi = 'DELETE'`, [dummyKatId]);
         dummyKatId = null;
-        recordResult('White-Box (Procedure)', 'WB-PR-09', 'menghapus_kategori (dipakai ditolak, kosong dihapus)', usedKatErr.ok);
+        recordResult('White-Box (Procedure)', 'WB-PR-09', 'menghapus_kategori (hard delete cascade jasa + log trigger)', sisaKat.cnt === 0 && sisaKatJasa.cnt === 0 && katDelLog.cnt === 1);
 
         // menghapus_jasa cascade ke pesanan aktif
         const [resJasaDel] = await conn.query(`CALL membuat_jasa(?, 1, ?, 'Akan dihapus', 200000)`, [flId, `Jasa Cascade ${ts}`]);

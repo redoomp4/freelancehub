@@ -54,8 +54,8 @@ class PesananModel {
     }
 
     async remove(idPesanan, idKlien) {
-        await pool.query('CALL menghapus_pesanan(?, ?)', [idPesanan, idKlien]);
-        return { id_pesanan_dihapus: idPesanan, pesan: 'Pesanan berhasil dihapus.' };
+        const [results] = await pool.query('CALL menghapus_pesanan(?, ?)', [idPesanan, idKlien]);
+        return results[0][0];
     }
 }
 

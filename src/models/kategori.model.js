@@ -17,8 +17,8 @@ class KategoriModel {
     }
 
     async remove(idKategori) {
-        await pool.query('CALL menghapus_kategori(?)', [idKategori]);
-        return { id_kategori_dihapus: idKategori, pesan: 'Kategori berhasil dihapus.' };
+        const [results] = await pool.query('CALL menghapus_kategori(?)', [idKategori]);
+        return results[0][0];
     }
 }
 

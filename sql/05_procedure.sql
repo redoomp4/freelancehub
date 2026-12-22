@@ -389,6 +389,7 @@ DROP PROCEDURE IF EXISTS menghapus_kategori //
 CREATE PROCEDURE menghapus_kategori(IN id_target INT)
 BEGIN
  DECLARE ditemukan INT DEFAULT NULL;
+ DECLARE jumlah_jasa INT DEFAULT 0;
  DECLARE EXIT HANDLER FOR SQLEXCEPTION
  BEGIN
   ROLLBACK;
@@ -405,12 +406,14 @@ BEGIN
   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kategori tidak ditemukan';
  END IF;
 
- IF cek_kategori_dipakai(id_target) > 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kategori tidak dapat dihapus karena masih dipakai jasa';
- END IF;
+ SET jumlah_jasa = cek_kategori_dipakai(id_target);
 
  DELETE FROM kategori WHERE id_kategori = id_target;
  COMMIT;
+
+ SELECT id_target AS id_kategori_dihapus,
+        jumlah_jasa AS jasa_ikut_terhapus,
+        'Kategori beserta jasa dan pesanan terkait berhasil dihapus (via Trigger)' AS pesan;
 END //
 
 DROP PROCEDURE IF EXISTS mengubah_status_pesanan //
@@ -477,15 +480,15 @@ BEGIN
 
  IF status_sekarang IS NULL THEN
   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak ditemukan atau bukan milik klien';
- ELSEIF status_sekarang = 'Diproses' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan masih Diproses, batalkan dulu sebelum dihapus';
- ELSEIF status_sekarang = 'Selesai' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan Selesai adalah riwayat permanen dan tidak dapat dihapus';
  END IF;
 
  DELETE FROM pesanan
- WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien AND status = 'Dibatalkan';
+ WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien;
  COMMIT;
+
+ SELECT nomor_pesanan AS id_pesanan_dihapus,
+        status_sekarang AS status_terakhir,
+        'Pesanan berhasil dihapus secara permanen' AS pesan;
 END //
 
 DROP PROCEDURE IF EXISTS menghapus_pengguna //
