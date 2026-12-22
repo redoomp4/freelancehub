@@ -14,6 +14,7 @@ GRANT EXECUTE ON PROCEDURE freelancehub.mendapatkan_rekomendasi TO 'api_freelanc
 
 GRANT EXECUTE ON PROCEDURE freelancehub.membuat_pesanan TO 'api_freelancer'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.mencari_pesanan TO 'api_freelancer'@'localhost';
+GRANT EXECUTE ON PROCEDURE freelancehub.mencari_pesanan_freelancer TO 'api_freelancer'@'localhost';
 
 GRANT EXECUTE ON PROCEDURE freelancehub.mengkonfirmasi_pesanan TO 'api_freelancer'@'localhost';
 

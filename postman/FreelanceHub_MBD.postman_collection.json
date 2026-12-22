@@ -496,6 +496,20 @@
           ]
         },
         {
+          "name": "Pesanan Masuk Freelancer (GET /pesanan/masuk)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_freelancer}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan/masuk",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan", "masuk"]
+            }
+          }
+        },
+        {
           "name": "Tambah Jasa Freelancer (POST /jasa)",
           "request": {
             "method": "POST",

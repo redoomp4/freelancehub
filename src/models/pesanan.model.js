@@ -10,6 +10,15 @@ class PesananModel {
         return results[0] || [];
     }
 
+    async findByFreelancer(idFreelancer, kataKunci, statusPesanan) {
+        const [results] = await pool.query('CALL mencari_pesanan_freelancer(?, ?, ?)', [
+            idFreelancer,
+            kataKunci,
+            statusPesanan
+        ]);
+        return results[0] || [];
+    }
+
     async create(idKlien, idJasa, batasWaktu) {
         const [results] = await pool.query('CALL membuat_pesanan(?, ?, ?)', [
             idKlien,

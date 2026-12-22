@@ -37,7 +37,7 @@ app.get('/', (req, res) => {
             kategori: 'GET /kategori | POST /kategori | PUT /kategori/:id_kategori | DELETE /kategori/:id_kategori',
             jasa: 'GET /jasa | GET /jasa/saya | GET /jasa/:id_jasa | POST /jasa | PUT /jasa/:id_jasa | DELETE /jasa/:id_jasa',
             rekomendasi: 'GET /rekomendasi | POST /rekomendasi | DELETE /rekomendasi/:id_rekomendasi',
-            pesanan: 'GET /pesanan | POST /pesanan | PATCH /pesanan/:id_pesanan | DELETE /pesanan/:id_pesanan'
+            pesanan: 'GET /pesanan | GET /pesanan/masuk | POST /pesanan | PATCH /pesanan/:id_pesanan | DELETE /pesanan/:id_pesanan'
         }
     });
 });

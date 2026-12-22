@@ -94,6 +94,7 @@ CALL menghapus_rekomendasi(@id_rek, @id_kl);
 CALL membuat_pesanan(@id_kl, @id_jasa, DATE_ADD(CURRENT_DATE, INTERVAL 7 DAY));
 SET @id_pes1 = (SELECT id_pesanan FROM pesanan WHERE id_pengguna = @id_kl AND id_jasa = @id_jasa ORDER BY id_pesanan DESC LIMIT 1);
 CALL mencari_pesanan(@id_kl, NULL, 'Diproses');
+CALL mencari_pesanan_freelancer(@id_fl, NULL, NULL);
 CALL mengkonfirmasi_pesanan(@id_pes1, @id_kl);
 SELECT cek_pesanan_boleh_rating(@id_pes1, @id_kl) AS boleh_rating_sebelum;
 CALL memberikan_rating(@id_pes1, @id_kl, 4.5);

@@ -845,4 +845,29 @@ BEGIN
  WHERE jti = TRIM(p_jti);
 END //
 
+DROP PROCEDURE IF EXISTS mencari_pesanan_freelancer //
+CREATE PROCEDURE mencari_pesanan_freelancer(
+ IN p_id_freelancer INT,
+ IN kata_kunci VARCHAR(150),
+ IN status_pesanan VARCHAR(20)
+)
+BEGIN
+ IF p_id_freelancer IS NULL OR cek_freelancer(p_id_freelancer) = 0 THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Freelancer tidak ditemukan';
+ ELSEIF status_pesanan IS NOT NULL AND cek_status_pesanan_valid(status_pesanan) = 0 THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Status harus Diproses, Selesai, atau Dibatalkan';
+ END IF;
+
+ SELECT ps.id_pesanan, ps.id_pengguna AS id_klien, u.nama AS nama_klien,
+        ps.id_jasa, j.nama_jasa, ps.tanggal_pesan, ps.batas_waktu,
+        ps.total_harga, ps.skor_rating, ps.status
+ FROM pesanan ps
+ JOIN pengguna u ON u.id_pengguna = ps.id_pengguna
+ JOIN jasa j ON j.id_jasa = ps.id_jasa
+ WHERE j.id_pengguna = p_id_freelancer
+   AND (kata_kunci IS NULL OR j.nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
+   AND (status_pesanan IS NULL OR ps.status = status_pesanan)
+ ORDER BY ps.tanggal_pesan DESC, ps.id_pesanan DESC;
+END //
+
 DELIMITER ;

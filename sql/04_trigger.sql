@@ -13,6 +13,7 @@ DROP TRIGGER IF EXISTS trg_jasa_after_update //
 DROP TRIGGER IF EXISTS trg_jasa_before_delete //
 DROP TRIGGER IF EXISTS trg_pesanan_after_insert //
 DROP TRIGGER IF EXISTS trg_pesanan_after_update //
+DROP TRIGGER IF EXISTS trg_pesanan_after_delete //
 DROP TRIGGER IF EXISTS trg_pengguna_before_delete //
 
 CREATE TRIGGER trg_pengguna_after_insert
@@ -120,6 +121,18 @@ BEGIN
    CONCAT('Klien memberikan rating ', NEW.skor_rating, ' untuk pesanan ID ', NEW.id_pesanan)
   );
  END IF;
+END //
+
+CREATE TRIGGER trg_pesanan_after_delete
+AFTER DELETE ON pesanan FOR EACH ROW
+BEGIN
+ INSERT INTO log_aktivitas (tabel_terkait, id_referensi, aksi, keterangan)
+ VALUES (
+  'pesanan',
+  OLD.id_pesanan,
+  'DELETE',
+  CONCAT('Pesanan ID ', OLD.id_pesanan, ' (status: ', OLD.status, ') dihapus dari database.')
+ );
 END //
 
 CREATE TRIGGER trg_pengguna_before_delete
