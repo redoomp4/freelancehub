@@ -6,11 +6,38 @@ DROP TRIGGER IF EXISTS trg_rating_pesanan_selesai //
 DROP TRIGGER IF EXISTS trg_rating_pesanan_baru //
 DROP TRIGGER IF EXISTS trg_jasa_pemilik_baru //
 DROP TRIGGER IF EXISTS trg_jasa_pemilik_ubah //
+DROP TRIGGER IF EXISTS trg_pengguna_after_insert //
+DROP TRIGGER IF EXISTS trg_rekomendasi_after_insert //
 DROP TRIGGER IF EXISTS trg_jasa_after_insert //
+DROP TRIGGER IF EXISTS trg_jasa_after_update //
 DROP TRIGGER IF EXISTS trg_jasa_before_delete //
 DROP TRIGGER IF EXISTS trg_pesanan_after_insert //
 DROP TRIGGER IF EXISTS trg_pesanan_after_update //
 DROP TRIGGER IF EXISTS trg_pengguna_before_delete //
+
+CREATE TRIGGER trg_pengguna_after_insert
+AFTER INSERT ON pengguna FOR EACH ROW
+BEGIN
+ INSERT INTO log_aktivitas (tabel_terkait, id_referensi, aksi, keterangan)
+ VALUES (
+  'pengguna',
+  NEW.id_pengguna,
+  'INSERT',
+  CONCAT('Pengguna baru terdaftar: ', NEW.nama, ' (', NEW.peran, ')')
+ );
+END //
+
+CREATE TRIGGER trg_rekomendasi_after_insert
+AFTER INSERT ON rekomendasi_ai FOR EACH ROW
+BEGIN
+ INSERT INTO log_aktivitas (tabel_terkait, id_referensi, aksi, keterangan)
+ VALUES (
+  'rekomendasi_ai',
+  NEW.id_rekomendasi,
+  'INSERT',
+  CONCAT('Rekomendasi AI dibuat untuk Klien ID ', NEW.id_pengguna, ' -> Jasa ID ', NEW.id_jasa)
+ );
+END //
 
 CREATE TRIGGER trg_jasa_after_insert
 AFTER INSERT ON jasa FOR EACH ROW
@@ -22,6 +49,20 @@ BEGIN
   'INSERT',
   CONCAT('Jasa baru ditambahkan: ', NEW.nama_jasa, ' (Harga: Rp', NEW.harga, ') oleh Freelancer ID ', NEW.id_pengguna)
  );
+END //
+
+CREATE TRIGGER trg_jasa_after_update
+AFTER UPDATE ON jasa FOR EACH ROW
+BEGIN
+ IF OLD.nama_jasa <> NEW.nama_jasa OR OLD.harga <> NEW.harga THEN
+  INSERT INTO log_aktivitas (tabel_terkait, id_referensi, aksi, keterangan)
+  VALUES (
+   'jasa',
+   NEW.id_jasa,
+   'UPDATE',
+   CONCAT('Jasa ID ', NEW.id_jasa, ' diperbarui: ', NEW.nama_jasa, ' (Harga: Rp', NEW.harga, ')')
+  );
+ END IF;
 END //
 
 CREATE TRIGGER trg_jasa_before_delete
@@ -97,12 +138,13 @@ BEGIN
     OR id_jasa IN (SELECT id_jasa FROM jasa WHERE id_pengguna = OLD.id_pengguna);
 
  DELETE FROM pesanan
- WHERE id_pengguna = OLD.id_pengguna
-    OR id_jasa IN (SELECT id_jasa FROM jasa WHERE id_pengguna = OLD.id_pengguna);
+ WHERE id_pengguna = OLD.id_pengguna;
 
  DELETE FROM rekomendasi_ai
- WHERE id_pengguna = OLD.id_pengguna
-    OR id_jasa IN (SELECT id_jasa FROM jasa WHERE id_pengguna = OLD.id_pengguna);
+ WHERE id_pengguna = OLD.id_pengguna;
+
+ DELETE FROM revoked_token
+ WHERE id_pengguna = OLD.id_pengguna;
 
  DELETE FROM jasa
  WHERE id_pengguna = OLD.id_pengguna;
