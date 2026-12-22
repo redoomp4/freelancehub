@@ -65,4 +65,58 @@ BEGIN
  );
 END //
 
+DROP FUNCTION IF EXISTS cek_pengguna_ada //
+CREATE FUNCTION cek_pengguna_ada(id_pengguna_cek INT)
+RETURNS INT READS SQL DATA
+BEGIN
+ RETURN (SELECT COUNT(*) FROM pengguna WHERE id_pengguna = id_pengguna_cek);
+END //
+
+DROP FUNCTION IF EXISTS cek_format_email //
+CREATE FUNCTION cek_format_email(email_cek VARCHAR(150))
+RETURNS INT DETERMINISTIC
+BEGIN
+ RETURN IF(email_cek IS NOT NULL AND TRIM(email_cek) LIKE '%_@_%._%', 1, 0);
+END //
+
+DROP FUNCTION IF EXISTS cek_peran_valid //
+CREATE FUNCTION cek_peran_valid(peran_cek VARCHAR(20))
+RETURNS INT DETERMINISTIC
+BEGIN
+ RETURN IF(peran_cek IN ('Klien','Freelancer'), 1, 0);
+END //
+
+DROP FUNCTION IF EXISTS cek_status_pesanan_valid //
+CREATE FUNCTION cek_status_pesanan_valid(status_cek VARCHAR(20))
+RETURNS INT DETERMINISTIC
+BEGIN
+ RETURN IF(status_cek IN ('Diproses','Selesai','Dibatalkan'), 1, 0);
+END //
+
+DROP FUNCTION IF EXISTS cek_batas_waktu_valid //
+CREATE FUNCTION cek_batas_waktu_valid(tanggal_deadline DATE)
+RETURNS INT READS SQL DATA
+BEGIN
+ RETURN IF(tanggal_deadline IS NOT NULL AND tanggal_deadline >= CURRENT_DATE, 1, 0);
+END //
+
+DROP FUNCTION IF EXISTS cek_kategori_dipakai //
+CREATE FUNCTION cek_kategori_dipakai(id_kategori_cek INT)
+RETURNS INT READS SQL DATA
+BEGIN
+ RETURN (SELECT COUNT(*) FROM jasa WHERE id_kategori = id_kategori_cek);
+END //
+
+DROP FUNCTION IF EXISTS hitung_rata_rating_jasa //
+CREATE FUNCTION hitung_rata_rating_jasa(id_jasa_cek INT)
+RETURNS DECIMAL(3,2) READS SQL DATA
+BEGIN
+ RETURN (
+  SELECT ROUND(AVG(skor_rating), 2)
+  FROM pesanan
+  WHERE id_jasa = id_jasa_cek
+    AND status = 'Selesai'
+ );
+END //
+
 DELIMITER ;
