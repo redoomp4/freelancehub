@@ -318,6 +318,43 @@ async function runTests() {
 
         await apiReq(baseUrl, 'DELETE', `/pengguna/${apiKlId}`, null, tokenKl);
         await apiReq(baseUrl, 'DELETE', `/pengguna/${apiKl2Id}`, null, tokenKl2);
+
+        // DCL Least Privilege: Uji 3 user MySQL (1 Admin/API + 2 Klien)
+        const dbHost = process.env.DB_HOST || 'localhost';
+        const dbName = process.env.DB_NAME || 'freelancehub';
+        let adminConn;
+        let klien1Conn;
+        let klien2Conn;
+        try {
+            adminConn = await mysql.createConnection({ host: dbHost, user: 'api_freelancer', password: process.env.DB_PASSWORD || 'Rahasia123!', database: dbName });
+            const [admKatList] = await adminConn.query(`CALL daftar_kategori()`);
+            const [admNewKat] = await adminConn.query(`CALL membuat_kategori(?)`, [`DCL_Kat_${ts}`]);
+            const admKatId = admNewKat[0][0].id_kategori;
+            cleanupLogRefIds.push(admKatId);
+            await adminConn.query(`CALL menghapus_kategori(?)`, [admKatId]);
+            const admSelectDenied = await expectSqlError(() => adminConn.query(`SELECT * FROM pengguna`), 'denied');
+            recordResult('DCL (Privilege)', 'DCL-01', 'api_freelancer (Admin/API): EXECUTE 28 SP ok & SELECT tabel ditolak', admKatList[0].length >= 5 && admSelectDenied.ok);
+
+            klien1Conn = await mysql.createConnection({ host: dbHost, user: 'klien_1', password: process.env.KLIEN_DB_PASSWORD || 'Klien123!', database: dbName });
+            const [k1Jasa] = await klien1Conn.query(`CALL mencari_jasa_paginated('', NULL, 5, 0)`);
+            const [k1Pes] = await klien1Conn.query(`CALL mencari_pesanan(4, NULL, NULL)`);
+            const k1KatDenied = await expectSqlError(() => klien1Conn.query(`CALL membuat_kategori('HackK1')`), 'execute command denied');
+            const k1JasaDenied = await expectSqlError(() => klien1Conn.query(`CALL membuat_jasa(1, 1, 'Hack', 'd', 10000)`), 'execute command denied');
+            const k1SelDenied = await expectSqlError(() => klien1Conn.query(`SELECT * FROM pengguna`), 'SELECT command denied');
+            recordResult('DCL (Privilege)', 'DCL-02', 'klien_1: SP Klien ok, SP Admin/Freelancer & SELECT tabel ditolak', k1Jasa[0].length >= 1 && Array.isArray(k1Pes[0]) && k1KatDenied.ok && k1JasaDenied.ok && k1SelDenied.ok);
+
+            klien2Conn = await mysql.createConnection({ host: dbHost, user: 'klien_2', password: process.env.KLIEN_DB_PASSWORD || 'Klien123!', database: dbName });
+            const [k2Kat] = await klien2Conn.query(`CALL daftar_kategori()`);
+            const [k2Pes] = await klien2Conn.query(`CALL mencari_pesanan(5, NULL, NULL)`);
+            const k2DelKatDenied = await expectSqlError(() => klien2Conn.query(`CALL menghapus_kategori(1)`), 'execute command denied');
+            const k2DelJasaDenied = await expectSqlError(() => klien2Conn.query(`CALL menghapus_jasa(1, 1)`), 'execute command denied');
+            const k2DirectDelDenied = await expectSqlError(() => klien2Conn.query(`DELETE FROM pesanan WHERE id_pesanan = 1`), 'DELETE command denied');
+            recordResult('DCL (Privilege)', 'DCL-03', 'klien_2: SP Klien ok, SP hapus Admin/Freelancer & DELETE tabel ditolak', k2Kat[0].length >= 5 && Array.isArray(k2Pes[0]) && k2DelKatDenied.ok && k2DelJasaDenied.ok && k2DirectDelDenied.ok);
+        } finally {
+            if (adminConn) await adminConn.end();
+            if (klien1Conn) await klien1Conn.end();
+            if (klien2Conn) await klien2Conn.end();
+        }
     } catch (err) {
         console.error('\n[ERROR EKSEKUSI TEST]:', err.message);
         process.exitCode = 1;
