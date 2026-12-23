@@ -1,11 +1,12 @@
 {
   "info": {
     "name": "AI FreelanceHub MBD (CRUD Lengkap & Use Case)",
-    "description": "Koleksi Postman lengkap AI FreelanceHub: alur utama Use Case Klien + CRUD penuh 5 tabel ERD & Auth Login/Logout",
+    "description": "Koleksi Postman lengkap AI FreelanceHub: tiap folder self-contained & bisa dijalankan berulang kali (termasuk Collection Runner).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "demo_email", "value": "kliendemo@gmail.com" },
     { "key": "token", "value": "" },
     { "key": "token_klien1", "value": "" },
     { "key": "token_klien2", "value": "" },
@@ -29,7 +30,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"Klien Demo MBD\",\n  \"email\": \"kliendemo2@gmail.com\",\n  \"kata_sandi\": \"rahasia123\",\n  \"peran\": \"Klien\"\n}"
+              "raw": "{\n  \"nama\": \"Klien Demo MBD\",\n  \"email\": \"kliendemo{{$timestamp}}@gmail.com\",\n  \"kata_sandi\": \"rahasia123\",\n  \"peran\": \"Klien\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/pengguna",
@@ -44,7 +45,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "const res = pm.response.json();",
-                  "if (res.data && res.data.id_pengguna) { pm.collectionVariables.set('id_pengguna', res.data.id_pengguna); }"
+                  "if (res.data && res.data.id_pengguna) { pm.collectionVariables.set('id_pengguna', res.data.id_pengguna); }",
+                  "if (res.data && res.data.email) { pm.collectionVariables.set('demo_email', res.data.email); }"
                 ]
               }
             }
@@ -57,7 +59,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"kliendemo2@gmail.com\",\n  \"kata_sandi\": \"rahasia123\"\n}"
+              "raw": "{\n  \"email\": \"{{demo_email}}\",\n  \"kata_sandi\": \"rahasia123\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/login",
@@ -281,6 +283,35 @@
           }
         },
         {
+          "name": "8b. Re-Login Klien sebelum Hard Delete (POST /login)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{demo_email}}\",\n  \"kata_sandi\": \"rahasia123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.collectionVariables.set('token', res.token); }",
+                  "if (res.user && res.user.id_pengguna) { pm.collectionVariables.set('id_pengguna', res.user.id_pengguna); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "9. Demo Hard Delete + Cascade Akun (DELETE /pengguna/:id_pengguna)",
           "request": {
             "method": "DELETE",
@@ -299,6 +330,35 @@
     {
       "name": "2. CRUD Lengkap (Kategori, Profil, Jasa Freelancer, Riwayat & Batal/Hapus)",
       "item": [
+        {
+          "name": "0. Login Klien untuk Tes CRUD (POST /login)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"siti@gmail.com\",\n  \"kata_sandi\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.collectionVariables.set('token', res.token); }",
+                  "if (res.user && res.user.id_pengguna) { pm.collectionVariables.set('id_pengguna', res.user.id_pengguna); }"
+                ]
+              }
+            }
+          ]
+        },
         {
           "name": "Profil Saya (GET /pengguna/me)",
           "request": {
@@ -323,7 +383,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama\": \"Klien Demo MBD Edit\",\n  \"email\": \"kliendemo2@gmail.com\"\n}"
+              "raw": "{\n  \"nama\": \"Siti Aminah\",\n  \"email\": \"siti@gmail.com\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/pengguna/{{id_pengguna}}",
@@ -331,6 +391,37 @@
               "path": ["pengguna", "{{id_pengguna}}"]
             }
           }
+        },
+        {
+          "name": "Buat Rekomendasi untuk Uji Hapus (POST /rekomendasi)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_kategori\": 1\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/rekomendasi",
+              "host": ["{{baseUrl}}"],
+              "path": ["rekomendasi"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.data && res.data.id_rekomendasi) { pm.collectionVariables.set('id_rekomendasi', res.data.id_rekomendasi); }"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Daftar Rekomendasi Saya (GET /rekomendasi)",
@@ -411,7 +502,7 @@
           }
         },
         {
-          "name": "Hapus Pesanan Dibatalkan (DELETE /pesanan/:id_pesanan)",
+          "name": "Hapus Pesanan (DELETE /pesanan/:id_pesanan)",
           "request": {
             "method": "DELETE",
             "header": [
@@ -446,7 +537,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama_kategori\": \"Data Science\"\n}"
+              "raw": "{\n  \"nama_kategori\": \"Data Science {{$timestamp}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/kategori",
@@ -477,7 +568,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"nama_kategori\": \"AI & Data Science\"\n}"
+              "raw": "{\n  \"nama_kategori\": \"AI & Data Science {{$timestamp}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/kategori/{{id_kategori_uji}}",
@@ -487,7 +578,7 @@
           }
         },
         {
-          "name": "Hapus Kategori Kosong (DELETE /kategori/:id_kategori)",
+          "name": "Hapus Kategori (DELETE /kategori/:id_kategori)",
           "request": {
             "method": "DELETE",
             "header": [
@@ -552,7 +643,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"id_kategori\": 1,\n  \"nama_jasa\": \"Jasa API NodeJS\",\n  \"deskripsi\": \"Membuat REST API NodeJS dan MySQL\",\n  \"harga\": 450000\n}"
+              "raw": "{\n  \"id_kategori\": 1,\n  \"nama_jasa\": \"Jasa API NodeJS {{$timestamp}}\",\n  \"deskripsi\": \"Membuat REST API NodeJS dan MySQL\",\n  \"harga\": 450000\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/jasa",
