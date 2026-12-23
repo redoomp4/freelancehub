@@ -30,7 +30,7 @@ END $$
 DROP PROCEDURE IF EXISTS mencari_jasa $$
 CREATE PROCEDURE mencari_jasa(IN kata_kunci VARCHAR(150), IN batas_harga DECIMAL(15,2))
 BEGIN
- SELECT id_jasa, nama_jasa, deskripsi, harga, nama_kategori, nama_freelancer, rata_rata_rating
+ SELECT *
  FROM view_daftar_jasa
  WHERE (kata_kunci IS NULL OR TRIM(kata_kunci) = ''
      OR nama_jasa LIKE CONCAT('%',TRIM(kata_kunci),'%')
@@ -54,7 +54,7 @@ BEGIN
  SET v_limit = IF(p_limit IS NOT NULL AND p_limit BETWEEN 1 AND 100, p_limit, 50);
  SET v_offset = IF(p_offset IS NOT NULL AND p_offset >= 0, p_offset, 0);
 
- SELECT id_jasa, nama_jasa, deskripsi, harga, nama_kategori, nama_freelancer, rata_rata_rating
+ SELECT *
  FROM view_daftar_jasa
  WHERE (kata_kunci IS NULL OR TRIM(kata_kunci) = ''
      OR nama_jasa LIKE CONCAT('%',TRIM(kata_kunci),'%')
@@ -74,9 +74,7 @@ CREATE PROCEDURE mencari_pesanan(
 BEGIN
  IF p_id_pengguna IS NOT NULL AND cek_pengguna_ada(p_id_pengguna) = 1
     AND (status_pesanan IS NULL OR cek_status_pesanan_valid(status_pesanan) = 1) THEN
-  SELECT id_pesanan, id_klien, nama_klien,
-         id_jasa, nama_jasa, tanggal_pesan,
-         batas_waktu, total_harga, skor_rating, status
+  SELECT *
   FROM view_status_pesanan
   WHERE id_klien = p_id_pengguna
     AND (kata_kunci IS NULL OR nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
@@ -104,11 +102,7 @@ BEGIN
  IF cek_klien(id_klien) = 1 AND jasa_terpilih IS NOT NULL THEN
   INSERT INTO rekomendasi_ai (id_pengguna, id_jasa) VALUES (id_klien, jasa_terpilih);
   COMMIT;
-  SELECT r.id_rekomendasi, v.id_jasa, v.nama_jasa, v.harga, v.nama_kategori, v.nama_freelancer,
-         rata_rating AS rata_rata_rating
-  FROM rekomendasi_ai r
-  JOIN view_daftar_jasa v ON v.id_jasa = r.id_jasa
-  WHERE r.id_rekomendasi = LAST_INSERT_ID();
+  SELECT * FROM view_riwayat_rekomendasi WHERE id_rekomendasi = LAST_INSERT_ID();
  ELSE
   ROLLBACK;
  END IF;
@@ -401,7 +395,7 @@ BEGIN
       )
   WHERE id_pengguna = id_target;
   COMMIT;
-  SELECT id_pengguna, nama, email, peran,
+  SELECT *,
          IF(sandi_baru IS NULL, 'Tidak diubah', 'Diubah') AS status_kata_sandi
   FROM view_daftar_pengguna WHERE id_pengguna = id_target;
  ELSE
@@ -451,7 +445,7 @@ BEGIN
     AND sandi_login IS NOT NULL AND sandi_login <> ''
     AND id_ditemukan IS NOT NULL AND hash_tersimpan = SHA2(sandi_login,256) THEN
   SET @id_login = id_ditemukan;
-  SELECT id_pengguna, nama, email, peran
+  SELECT *
   FROM view_daftar_pengguna
   WHERE id_pengguna = id_ditemukan;
  END IF;
@@ -479,7 +473,7 @@ DROP PROCEDURE IF EXISTS daftar_rekomendasi $$
 CREATE PROCEDURE daftar_rekomendasi(IN id_klien_cek INT)
 BEGIN
  IF cek_klien(id_klien_cek) = 1 THEN
-  SELECT id_rekomendasi, id_klien, nama_klien, id_jasa, nama_jasa, harga, nama_kategori, nama_freelancer
+  SELECT *
   FROM view_riwayat_rekomendasi
   WHERE id_klien = id_klien_cek
   ORDER BY id_rekomendasi DESC;
@@ -527,8 +521,7 @@ DROP PROCEDURE IF EXISTS daftar_jasa_freelancer $$
 CREATE PROCEDURE daftar_jasa_freelancer(IN p_id_freelancer INT)
 BEGIN
  IF cek_freelancer(p_id_freelancer) = 1 THEN
-  SELECT id_jasa, nama_jasa, harga, id_kategori, nama_kategori,
-         id_freelancer, nama_freelancer, jumlah_pesanan_selesai, rata_rata_rating
+  SELECT *
   FROM view_performa_jasa
   WHERE id_freelancer = p_id_freelancer
   ORDER BY id_jasa DESC;
@@ -539,7 +532,7 @@ DROP PROCEDURE IF EXISTS mengambil_pengguna_by_id $$
 CREATE PROCEDURE mengambil_pengguna_by_id(IN id_target INT)
 BEGIN
  IF id_target IS NOT NULL AND cek_pengguna_ada(id_target) = 1 THEN
-  SELECT id_pengguna, nama, email, peran, jumlah_jasa, jumlah_pesanan
+  SELECT *
   FROM view_daftar_pengguna
   WHERE id_pengguna = id_target;
  END IF;
@@ -548,7 +541,7 @@ END $$
 DROP PROCEDURE IF EXISTS daftar_kategori $$
 CREATE PROCEDURE daftar_kategori()
 BEGIN
- SELECT id_kategori, nama_kategori, jumlah_jasa
+ SELECT *
  FROM view_daftar_kategori
  ORDER BY id_kategori ASC;
 END $$
@@ -556,13 +549,7 @@ END $$
 DROP PROCEDURE IF EXISTS detail_jasa $$
 CREATE PROCEDURE detail_jasa(IN p_id_jasa INT)
 BEGIN
- SELECT j.id_jasa, j.nama_jasa, j.deskripsi, j.harga,
-        v.id_kategori, v.nama_kategori,
-        v.id_freelancer, v.nama_freelancer,
-        v.jumlah_pesanan_selesai, v.rata_rata_rating
- FROM jasa j
- JOIN view_performa_jasa v ON v.id_jasa = j.id_jasa
- WHERE j.id_jasa = p_id_jasa;
+ SELECT * FROM view_performa_jasa WHERE id_jasa = p_id_jasa;
 END $$
 
 DROP PROCEDURE IF EXISTS logout_token $$
@@ -620,8 +607,7 @@ DROP PROCEDURE IF EXISTS rekomendasi_jasa_by_kategori $$
 CREATE PROCEDURE rekomendasi_jasa_by_kategori(IN p_id_kategori INT)
 BEGIN
  IF p_id_kategori IS NULL OR cek_kategori(p_id_kategori) = 1 THEN
-  SELECT id_jasa, nama_jasa, harga, id_kategori, nama_kategori,
-         id_freelancer, nama_freelancer, jumlah_pesanan_selesai, rata_rata_rating
+  SELECT *
   FROM view_performa_jasa
   WHERE (p_id_kategori IS NULL OR id_kategori = p_id_kategori)
   ORDER BY rata_rata_rating DESC, harga ASC, id_jasa ASC;
