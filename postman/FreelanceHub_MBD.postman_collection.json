@@ -7,6 +7,8 @@
   "variable": [
     { "key": "baseUrl", "value": "http://localhost:3000" },
     { "key": "token", "value": "" },
+    { "key": "token_klien1", "value": "" },
+    { "key": "token_klien2", "value": "" },
     { "key": "token_freelancer", "value": "" },
     { "key": "id_pengguna", "value": "" },
     { "key": "id_kategori_uji", "value": "" },
@@ -584,6 +586,159 @@
               "raw": "{{baseUrl}}/jasa/{{id_jasa_fl}}",
               "host": ["{{baseUrl}}"],
               "path": ["jasa", "{{id_jasa_fl}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Demo Login Multi-User & Tes Ditolak (401/403/400)",
+      "item": [
+        {
+          "name": "Login Klien 1 (siti@gmail.com)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"siti@gmail.com\",\n  \"kata_sandi\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.collectionVariables.set('token_klien1', res.token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Klien 2 (doni@gmail.com)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"doni@gmail.com\",\n  \"kata_sandi\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.collectionVariables.set('token_klien2', res.token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Freelancer (ridho@gmail.com)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"ridho@gmail.com\",\n  \"kata_sandi\": \"123456\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["login"]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const res = pm.response.json();",
+                  "if (res.token) { pm.collectionVariables.set('token_freelancer', res.token); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tes RBAC: Freelancer coba buat pesanan -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_freelancer}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_jasa\": 1,\n  \"batas_waktu\": \"2027-01-15\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan"]
+            }
+          }
+        },
+        {
+          "name": "Tes RBAC: Klien coba buat jasa -> 403",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{token_klien1}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id_kategori\": 1,\n  \"nama_jasa\": \"Coba Hack Jasa\",\n  \"deskripsi\": \"Harusnya ditolak 403\",\n  \"harga\": 100000\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/jasa",
+              "host": ["{{baseUrl}}"],
+              "path": ["jasa"]
+            }
+          }
+        },
+        {
+          "name": "Tes IDOR: Klien 2 coba hapus akun Klien 1 -> 403",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token_klien2}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/pengguna/4",
+              "host": ["{{baseUrl}}"],
+              "path": ["pengguna", "4"]
+            }
+          }
+        },
+        {
+          "name": "Tes Tanpa Token -> 401",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/pesanan",
+              "host": ["{{baseUrl}}"],
+              "path": ["pesanan"]
             }
           }
         }
