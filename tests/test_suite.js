@@ -85,7 +85,7 @@ async function runTests() {
         const dupErr = await expectSqlError(() => conn.query(`CALL membuat_akun('Dup', ?, '123456', 'Klien')`, [flEmail]), 'Email sudah digunakan');
         recordResult('White-Box (Procedure)', 'WB-PR-02', 'membuat_akun cabang email duplikat', dupErr.ok, dupErr.detail);
 
-        const roleErr = await expectSqlError(() => conn.query(`CALL membuat_akun('Adm', ?, '123456', 'Admin')`, [`adm.${ts}@gmail.com`]), 'Peran harus Klien');
+        const roleErr = await expectSqlError(() => conn.query(`CALL membuat_akun('Adm', ?, '123456', 'Admin')`, [`adm.${ts}@gmail.com`]), 'Data akun tidak valid');
         recordResult('White-Box (Procedure)', 'WB-PR-03', 'membuat_akun cabang peran tidak valid', roleErr.ok, roleErr.detail);
 
         const [[fnRole]] = await conn.query(`SELECT cek_freelancer(?) AS isFl, cek_klien(?) AS isKl, cek_freelancer(?) AS klAsFl`, [flId, klId, klId]);
@@ -98,7 +98,7 @@ async function runTests() {
         const [updUserRes] = await conn.query(`CALL mengubah_pengguna(?, 'SQL Klien Edit', ?, '123456', 'baru1234')`, [klId, klEmail]);
         recordResult('White-Box (Procedure)', 'WB-PR-04', 'mengubah_pengguna (sandi lama salah & ubah sukses)', badOldPassErr.ok && updUserRes[0][0].status_kata_sandi === 'Diubah');
 
-        const badHargaErr = await expectSqlError(() => conn.query(`CALL membuat_jasa(?, 1, 'Nol', 'Desc', 0)`, [flId]), 'Harga harus lebih dari 0');
+        const badHargaErr = await expectSqlError(() => conn.query(`CALL membuat_jasa(?, 1, 'Nol', 'Desc', 0)`, [flId]), 'Data jasa tidak valid');
         const [resJasa] = await conn.query(`CALL membuat_jasa(?, 1, ?, 'Desc SQL', 350000)`, [flId, `Jasa SQL ${ts}`]);
         const jasaId = resJasa[0][0].id_jasa;
         cleanupLogRefIds.push(jasaId);
@@ -116,7 +116,7 @@ async function runTests() {
         const [listRecAfter] = await conn.query(`CALL daftar_rekomendasi(?)`, [klId]);
         recordResult('White-Box (Procedure)', 'WB-PR-06', 'mendapatkan_rekomendasi, daftar_rekomendasi & menghapus_rekomendasi', listRec[0].length === 1 && listRecAfter[0].length === 0);
 
-        const pastDateErr = await expectSqlError(() => conn.query(`CALL membuat_pesanan(?, ?, DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY))`, [klId, jasaId]), 'sebelum hari ini');
+        const pastDateErr = await expectSqlError(() => conn.query(`CALL membuat_pesanan(?, ?, DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY))`, [klId, jasaId]), 'batas waktu tidak valid');
         const [resPes] = await conn.query(`CALL membuat_pesanan(?, ?, DATE_ADD(CURRENT_DATE, INTERVAL 7 DAY))`, [klId, jasaId]);
         const pesId = resPes[0][0].id_pesanan;
         cleanupLogRefIds.push(pesId);

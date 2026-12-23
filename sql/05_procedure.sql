@@ -6,7 +6,6 @@ CREATE PROCEDURE membuat_akun(
  IN nama_baru VARCHAR(100), IN email_baru VARCHAR(150),
  IN kata_sandi_baru VARCHAR(255), IN peran_baru VARCHAR(20))
 BEGIN
- DECLARE email_ada INT;
  DECLARE EXIT HANDLER FOR SQLEXCEPTION
  BEGIN
   ROLLBACK;
@@ -15,17 +14,12 @@ BEGIN
 
  START TRANSACTION;
 
- SET email_ada = cek_email_terdaftar(TRIM(email_baru));
- IF nama_baru IS NULL OR TRIM(nama_baru) = '' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Nama tidak boleh kosong';
- ELSEIF cek_format_email(email_baru) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Format email tidak valid';
- ELSEIF kata_sandi_baru IS NULL OR TRIM(kata_sandi_baru) = '' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kata sandi wajib diisi';
- ELSEIF email_ada > 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Email sudah digunakan';
- ELSEIF cek_peran_valid(peran_baru) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Peran harus Klien atau Freelancer';
+ IF nama_baru IS NULL OR TRIM(nama_baru) = ''
+    OR kata_sandi_baru IS NULL OR TRIM(kata_sandi_baru) = ''
+    OR cek_format_email(email_baru) = 0
+    OR cek_email_terdaftar(TRIM(email_baru)) > 0
+    OR cek_peran_valid(peran_baru) = 0 THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data akun tidak valid atau email sudah digunakan';
  END IF;
 
  INSERT INTO pengguna (nama,email,kata_sandi,peran)
@@ -61,15 +55,11 @@ CREATE PROCEDURE mencari_jasa_paginated(
  IN p_offset INT
 )
 BEGIN
- DECLARE v_limit INT DEFAULT 50;
- DECLARE v_offset INT DEFAULT 0;
+ DECLARE v_limit INT;
+ DECLARE v_offset INT;
 
- IF p_limit IS NOT NULL AND p_limit BETWEEN 1 AND 100 THEN
-  SET v_limit = p_limit;
- END IF;
- IF p_offset IS NOT NULL AND p_offset >= 0 THEN
-  SET v_offset = p_offset;
- END IF;
+ SET v_limit = IF(p_limit IS NOT NULL AND p_limit BETWEEN 1 AND 100, p_limit, 50);
+ SET v_offset = IF(p_offset IS NOT NULL AND p_offset >= 0, p_offset, 0);
 
  SELECT id_jasa, nama_jasa, deskripsi, harga, nama_kategori, nama_freelancer, rata_rata_rating
  FROM view_daftar_jasa
@@ -84,39 +74,29 @@ END $$
 
 DROP PROCEDURE IF EXISTS mencari_pesanan $$
 CREATE PROCEDURE mencari_pesanan(
-    IN p_id_pengguna INT,
-    IN kata_kunci VARCHAR(150),
-    IN status_pesanan VARCHAR(20)
+ IN p_id_pengguna INT,
+ IN kata_kunci VARCHAR(150),
+ IN status_pesanan VARCHAR(20)
 )
 BEGIN
-    IF p_id_pengguna IS NULL
-       OR cek_pengguna_ada(p_id_pengguna) = 0 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak ditemukan';
-    ELSEIF status_pesanan IS NOT NULL
-       AND cek_status_pesanan_valid(status_pesanan) = 0 THEN
-        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Status harus Diproses, Selesai, atau Dibatalkan';
-    END IF;
+ IF p_id_pengguna IS NULL OR cek_pengguna_ada(p_id_pengguna) = 0
+    OR (status_pesanan IS NOT NULL AND cek_status_pesanan_valid(status_pesanan) = 0) THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Parameter pencarian pesanan tidak valid';
+ END IF;
 
-    SELECT id_pesanan, id_klien, nama_klien,
-           id_jasa, nama_jasa, tanggal_pesan,
-           batas_waktu, total_harga, skor_rating, status
-    FROM view_status_pesanan
-    WHERE id_klien = p_id_pengguna
-      AND (
-          kata_kunci IS NULL
-          OR nama_jasa LIKE CONCAT('%', kata_kunci, '%')
-      )
-      AND (
-          status_pesanan IS NULL
-          OR status = status_pesanan
-      )
-    ORDER BY tanggal_pesan DESC, id_pesanan DESC;
+ SELECT id_pesanan, id_klien, nama_klien,
+        id_jasa, nama_jasa, tanggal_pesan,
+        batas_waktu, total_harga, skor_rating, status
+ FROM view_status_pesanan
+ WHERE id_klien = p_id_pengguna
+   AND (kata_kunci IS NULL OR nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
+   AND (status_pesanan IS NULL OR status = status_pesanan)
+ ORDER BY tanggal_pesan DESC, id_pesanan DESC;
 END $$
 
 DROP PROCEDURE IF EXISTS mendapatkan_rekomendasi $$
 CREATE PROCEDURE mendapatkan_rekomendasi(IN id_klien INT, IN kategori_pilihan INT)
 BEGIN
- DECLARE klien_valid INT;
  DECLARE jasa_terpilih INT DEFAULT NULL;
  DECLARE rata_rating DECIMAL(3,2) DEFAULT NULL;
  DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -127,11 +107,6 @@ BEGIN
 
  START TRANSACTION;
 
- SET klien_valid = cek_klien(id_klien);
- IF klien_valid = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Klien tidak ditemukan';
- END IF;
-
  SELECT j.id_jasa, AVG(p.skor_rating) INTO jasa_terpilih, rata_rating
  FROM jasa j
  LEFT JOIN pesanan p ON p.id_jasa = j.id_jasa AND p.status = 'Selesai'
@@ -140,8 +115,8 @@ BEGIN
  ORDER BY AVG(p.skor_rating) DESC, j.harga ASC, j.id_jasa ASC
  LIMIT 1;
 
- IF jasa_terpilih IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Jasa pada kategori tersebut tidak ditemukan';
+ IF cek_klien(id_klien) = 0 OR jasa_terpilih IS NULL THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Klien atau jasa pada kategori tersebut tidak ditemukan';
  END IF;
 
  INSERT INTO rekomendasi_ai (id_pengguna, id_jasa) VALUES (id_klien, jasa_terpilih);
@@ -158,7 +133,6 @@ END $$
 DROP PROCEDURE IF EXISTS membuat_pesanan $$
 CREATE PROCEDURE membuat_pesanan(IN id_klien INT, IN jasa_pilihan INT, IN tanggal_deadline DATE)
 BEGIN
- DECLARE klien_valid INT;
  DECLARE total_pesanan DECIMAL(15,2);
  DECLARE EXIT HANDLER FOR SQLEXCEPTION
  BEGIN
@@ -168,15 +142,10 @@ BEGIN
 
  START TRANSACTION;
 
- SET klien_valid = cek_klien(id_klien);
  SET total_pesanan = hitung_total_harga(jasa_pilihan);
 
- IF klien_valid = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Klien tidak ditemukan';
- ELSEIF total_pesanan IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Jasa tidak ditemukan';
- ELSEIF cek_batas_waktu_valid(tanggal_deadline) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Batas waktu tidak boleh sebelum hari ini';
+ IF cek_klien(id_klien) = 0 OR total_pesanan IS NULL OR cek_batas_waktu_valid(tanggal_deadline) = 0 THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data pesanan atau batas waktu tidak valid';
  END IF;
 
  INSERT INTO pesanan (id_pengguna, id_jasa, tanggal_pesan, batas_waktu, total_harga)
@@ -202,10 +171,8 @@ BEGIN
  WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien
  FOR UPDATE;
 
- IF status_sekarang IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak ditemukan atau bukan milik klien';
- ELSEIF status_sekarang <> 'Diproses' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak berstatus Diproses';
+ IF status_sekarang IS NULL OR status_sekarang <> 'Diproses' THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak ditemukan atau tidak berstatus Diproses';
  END IF;
 
  UPDATE pesanan SET status = 'Selesai'
@@ -219,8 +186,7 @@ END $$
 DROP PROCEDURE IF EXISTS memberikan_rating $$
 CREATE PROCEDURE memberikan_rating(IN nomor_pesanan INT, IN id_klien INT, IN rating_diberikan DECIMAL(2,1))
 BEGIN
- DECLARE status_sekarang VARCHAR(20) DEFAULT NULL;
- DECLARE rating_sekarang DECIMAL(2,1) DEFAULT NULL;
+ DECLARE ditemukan INT DEFAULT NULL;
  DECLARE EXIT HANDLER FOR SQLEXCEPTION
  BEGIN
   ROLLBACK;
@@ -229,20 +195,12 @@ BEGIN
 
  START TRANSACTION;
 
- IF cek_rating(rating_diberikan) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Rating harus bernilai 1 sampai 5';
- END IF;
-
- SELECT status, skor_rating INTO status_sekarang, rating_sekarang FROM pesanan
+ SELECT id_pesanan INTO ditemukan FROM pesanan
  WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien
  FOR UPDATE;
 
- IF status_sekarang IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak ditemukan atau bukan milik klien';
- ELSEIF status_sekarang <> 'Selesai' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan belum Selesai';
- ELSEIF rating_sekarang IS NOT NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan sudah diberi rating';
+ IF ditemukan IS NULL OR cek_rating(rating_diberikan) = 0 OR cek_pesanan_boleh_rating(nomor_pesanan, id_klien) = 0 THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan belum Selesai, sudah diberi rating, atau skor tidak valid';
  END IF;
 
  UPDATE pesanan SET skor_rating = rating_diberikan
@@ -291,12 +249,8 @@ BEGIN
 
  START TRANSACTION;
 
- IF cek_freelancer(id_freelancer) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Freelancer tidak ditemukan';
- ELSEIF cek_kategori(kategori_pilihan) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kategori tidak ditemukan';
- ELSEIF cek_harga_valid(harga_baru) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Harga harus lebih dari 0';
+ IF cek_freelancer(id_freelancer) = 0 OR cek_kategori(kategori_pilihan) = 0 OR cek_harga_valid(harga_baru) = 0 THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data jasa tidak valid';
  END IF;
 
  INSERT INTO jasa (id_pengguna, id_kategori, nama_jasa, deskripsi, harga)
@@ -324,12 +278,8 @@ BEGIN
  WHERE id_jasa = nomor_jasa AND id_pengguna = id_freelancer
  FOR UPDATE;
 
- IF ditemukan IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Jasa tidak ditemukan atau bukan milik freelancer';
- ELSEIF cek_kategori(kategori_pilihan) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kategori tidak ditemukan';
- ELSEIF cek_harga_valid(harga_baru) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Harga harus lebih dari 0';
+ IF ditemukan IS NULL OR cek_kategori(kategori_pilihan) = 0 OR cek_harga_valid(harga_baru) = 0 THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data jasa tidak valid atau bukan milik freelancer';
  END IF;
 
  UPDATE jasa
@@ -425,16 +375,12 @@ BEGIN
  WHERE ps.id_pesanan = nomor_pesanan
  FOR UPDATE;
 
- IF status_sekarang IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak ditemukan';
- ELSEIF status_baru IS NULL OR status_baru NOT IN ('Selesai','Dibatalkan') THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Status tujuan harus Selesai atau Dibatalkan';
- ELSEIF status_sekarang <> 'Diproses' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan sudah berstatus final dan tidak dapat diubah';
- ELSEIF id_pelaku IS NULL OR id_pelaku NOT IN (id_klien_pesanan, id_freelancer_jasa) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak terkait dengan pesanan ini';
- ELSEIF status_baru = 'Selesai' AND id_pelaku <> id_klien_pesanan THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Hanya klien yang dapat mengkonfirmasi penyelesaian';
+ IF status_sekarang IS NULL OR status_baru IS NULL
+    OR status_baru NOT IN ('Selesai','Dibatalkan')
+    OR status_sekarang <> 'Diproses'
+    OR id_pelaku IS NULL OR id_pelaku NOT IN (id_klien_pesanan, id_freelancer_jasa)
+    OR (status_baru = 'Selesai' AND id_pelaku <> id_klien_pesanan) THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Perubahan status tidak valid atau hanya klien yang berhak menyelesaikan';
  END IF;
 
  UPDATE pesanan SET status = status_baru
@@ -530,20 +476,15 @@ BEGIN
  WHERE id_pengguna = id_target
  FOR UPDATE;
 
- IF hash_tersimpan IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak ditemukan';
- ELSEIF nama_baru IS NULL OR TRIM(nama_baru) = '' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Nama tidak boleh kosong';
- ELSEIF cek_format_email(email_baru) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Format email tidak valid';
- ELSEIF (SELECT COUNT(*) FROM pengguna WHERE email = TRIM(email_baru) AND id_pengguna <> id_target) > 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Email sudah digunakan';
- ELSEIF sandi_baru IS NOT NULL AND sandi_baru NOT LIKE '$2a$%' AND sandi_baru NOT LIKE '$2b$%' AND (sandi_lama IS NULL OR hash_tersimpan <> SHA2(sandi_lama,256)) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kata sandi lama salah';
- ELSEIF sandi_baru IS NOT NULL AND sandi_baru NOT LIKE '$2a$%' AND sandi_baru NOT LIKE '$2b$%' AND (TRIM(sandi_baru) = '' OR CHAR_LENGTH(sandi_baru) < 6) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kata sandi baru minimal 6 karakter';
- ELSEIF sandi_baru IS NOT NULL AND sandi_baru NOT LIKE '$2a$%' AND sandi_baru NOT LIKE '$2b$%' AND BINARY sandi_baru = BINARY sandi_lama THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kata sandi baru tidak boleh sama dengan kata sandi lama';
+ IF hash_tersimpan IS NULL
+    OR nama_baru IS NULL OR TRIM(nama_baru) = ''
+    OR cek_format_email(email_baru) = 0
+    OR EXISTS (SELECT 1 FROM pengguna WHERE email = TRIM(email_baru) AND id_pengguna <> id_target)
+    OR (sandi_baru IS NOT NULL AND sandi_baru NOT LIKE '$2a$%' AND sandi_baru NOT LIKE '$2b$%'
+        AND (sandi_lama IS NULL OR hash_tersimpan <> SHA2(sandi_lama,256)
+             OR TRIM(sandi_baru) = '' OR CHAR_LENGTH(sandi_baru) < 6
+             OR BINARY sandi_baru = BINARY sandi_lama)) THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data profil tidak valid atau kata sandi lama salah';
  END IF;
 
  UPDATE pengguna
@@ -583,12 +524,9 @@ BEGIN
  WHERE ps.id_pesanan = nomor_pesanan
  FOR UPDATE;
 
- IF status_sekarang IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak ditemukan';
- ELSEIF id_pelaku IS NULL OR id_pelaku NOT IN (id_klien_pesanan, id_freelancer_jasa) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak terkait dengan pesanan ini';
- ELSEIF status_sekarang <> 'Diproses' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak berstatus Diproses';
+ IF status_sekarang IS NULL OR status_sekarang <> 'Diproses'
+    OR id_pelaku IS NULL OR id_pelaku NOT IN (id_klien_pesanan, id_freelancer_jasa) THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak dapat dibatalkan atau pengguna tidak terkait';
  END IF;
 
  UPDATE pesanan SET status = 'Dibatalkan'
@@ -605,18 +543,14 @@ BEGIN
  DECLARE id_ditemukan INT DEFAULT NULL;
  DECLARE hash_tersimpan VARCHAR(255) DEFAULT NULL;
 
- IF email_login IS NULL OR TRIM(email_login) = '' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Email wajib diisi';
- ELSEIF sandi_login IS NULL OR sandi_login = '' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kata sandi wajib diisi';
- END IF;
-
  SELECT id_pengguna, kata_sandi INTO id_ditemukan, hash_tersimpan
  FROM view_login_pengguna
  WHERE email = TRIM(email_login)
  LIMIT 1;
 
- IF id_ditemukan IS NULL OR hash_tersimpan <> SHA2(sandi_login,256) THEN
+ IF email_login IS NULL OR TRIM(email_login) = ''
+    OR sandi_login IS NULL OR sandi_login = ''
+    OR id_ditemukan IS NULL OR hash_tersimpan <> SHA2(sandi_login,256) THEN
   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Email atau kata sandi salah';
  END IF;
 
@@ -631,10 +565,9 @@ END $$
 DROP PROCEDURE IF EXISTS logout_pengguna $$
 CREATE PROCEDURE logout_pengguna(IN id_target INT)
 BEGIN
- IF id_target IS NULL OR cek_pengguna_ada(id_target) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak ditemukan';
- ELSEIF @id_login IS NULL OR @id_login <> id_target THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak sedang login';
+ IF id_target IS NULL OR cek_pengguna_ada(id_target) = 0
+    OR @id_login IS NULL OR @id_login <> id_target THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak ditemukan atau tidak sedang login';
  END IF;
 
  SET @id_login = NULL;
@@ -676,10 +609,9 @@ BEGIN
 
  START TRANSACTION;
 
- IF nama_kategori_baru IS NULL OR TRIM(nama_kategori_baru) = '' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Nama kategori tidak boleh kosong';
- ELSEIF (SELECT COUNT(*) FROM kategori WHERE nama_kategori = TRIM(nama_kategori_baru)) > 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Nama kategori sudah ada';
+ IF nama_kategori_baru IS NULL OR TRIM(nama_kategori_baru) = ''
+    OR EXISTS (SELECT 1 FROM kategori WHERE nama_kategori = TRIM(nama_kategori_baru)) THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Nama kategori kosong atau sudah ada';
  END IF;
 
  INSERT INTO kategori (nama_kategori) VALUES (TRIM(nama_kategori_baru));
@@ -706,12 +638,9 @@ BEGIN
  WHERE id_kategori = id_target
  FOR UPDATE;
 
- IF ditemukan IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kategori tidak ditemukan';
- ELSEIF nama_kategori_baru IS NULL OR TRIM(nama_kategori_baru) = '' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Nama kategori tidak boleh kosong';
- ELSEIF (SELECT COUNT(*) FROM kategori WHERE nama_kategori = TRIM(nama_kategori_baru) AND id_kategori <> id_target) > 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Nama kategori sudah ada';
+ IF ditemukan IS NULL OR nama_kategori_baru IS NULL OR TRIM(nama_kategori_baru) = ''
+    OR EXISTS (SELECT 1 FROM kategori WHERE nama_kategori = TRIM(nama_kategori_baru) AND id_kategori <> id_target) THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data kategori tidak valid atau sudah ada';
  END IF;
 
  UPDATE kategori
@@ -789,12 +718,10 @@ BEGIN
 
  START TRANSACTION;
 
- IF p_jti IS NULL OR TRIM(p_jti) = '' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Token JTI wajib diisi';
- ELSEIF p_id_pengguna IS NULL OR cek_pengguna_ada(p_id_pengguna) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak ditemukan';
- ELSEIF p_expired_at IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Waktu kedaluwarsa token wajib diisi';
+ IF p_jti IS NULL OR TRIM(p_jti) = ''
+    OR p_id_pengguna IS NULL OR cek_pengguna_ada(p_id_pengguna) = 0
+    OR p_expired_at IS NULL THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data token logout tidak valid';
  END IF;
 
  INSERT IGNORE INTO revoked_token (jti, id_pengguna, expired_at)
@@ -820,10 +747,9 @@ CREATE PROCEDURE mencari_pesanan_freelancer(
  IN status_pesanan VARCHAR(20)
 )
 BEGIN
- IF p_id_freelancer IS NULL OR cek_freelancer(p_id_freelancer) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Freelancer tidak ditemukan';
- ELSEIF status_pesanan IS NOT NULL AND cek_status_pesanan_valid(status_pesanan) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Status harus Diproses, Selesai, atau Dibatalkan';
+ IF p_id_freelancer IS NULL OR cek_freelancer(p_id_freelancer) = 0
+    OR (status_pesanan IS NOT NULL AND cek_status_pesanan_valid(status_pesanan) = 0) THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Parameter pesanan freelancer tidak valid';
  END IF;
 
  SELECT ps.id_pesanan, ps.id_pengguna AS id_klien, u.nama AS nama_klien,
