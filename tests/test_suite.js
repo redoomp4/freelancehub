@@ -1,11 +1,22 @@
 const path = require('path');
 require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 const mysql = require('mysql2/promise');
+const app = require('../server');
+const pool = require('../src/config/db');
 
 const results = [];
 
 function recordResult(category, id, name, passed, detail = '') {
     results.push({ category, id, name, status: passed ? 'PASS' : 'FAIL', detail });
+}
+
+async function expectRollback(fn) {
+    const [res] = await fn();
+    const ok = !Array.isArray(res) || !Array.isArray(res[0]) || res[0].length === 0;
+    return {
+        ok,
+        detail: ok ? 'Transaksi ditolak (ROLLBACK)' : 'Data tidak ter-rollback'
+    };
 }
 
 async function expectSqlError(fn, expectedMessagePart) {
@@ -36,13 +47,17 @@ async function apiReq(baseUrl, method, path, body = null, token = null) {
 
 async function runTests() {
     let conn;
+    let srv;
     const ts = Date.now();
-    const baseUrl = `http://localhost:${process.env.PORT || 3000}`;
 
     const cleanupLogRefIds = [];
     let dummyKatId = null;
 
     try {
+        srv = await new Promise((resolve) => {
+            const s = app.listen(0, () => resolve(s));
+        });
+        const baseUrl = `http://127.0.0.1:${srv.address().port}`;
         conn = await mysql.createConnection({
             host: process.env.DB_HOST || 'localhost',
             user: process.env.TEST_DB_USER || 'root',
@@ -82,28 +97,27 @@ async function runTests() {
         cleanupLogRefIds.push(klId);
         recordResult('White-Box (Procedure)', 'WB-PR-01', 'membuat_akun jalur sukses (Freelancer & Klien)', Boolean(flId && klId));
 
-        const dupErr = await expectSqlError(() => conn.query(`CALL membuat_akun('Dup', ?, '123456', 'Klien')`, [flEmail]), 'Email sudah digunakan');
+        const dupErr = await expectRollback(() => conn.query(`CALL membuat_akun('Dup', ?, '123456', 'Klien')`, [flEmail]));
         recordResult('White-Box (Procedure)', 'WB-PR-02', 'membuat_akun cabang email duplikat', dupErr.ok, dupErr.detail);
 
-        const roleErr = await expectSqlError(() => conn.query(`CALL membuat_akun('Adm', ?, '123456', 'Admin')`, [`adm.${ts}@gmail.com`]), 'Data akun tidak valid');
+        const roleErr = await expectRollback(() => conn.query(`CALL membuat_akun('Adm', ?, '123456', 'Admin')`, [`adm.${ts}@gmail.com`]));
         recordResult('White-Box (Procedure)', 'WB-PR-03', 'membuat_akun cabang peran tidak valid', roleErr.ok, roleErr.detail);
 
         const [[fnRole]] = await conn.query(`SELECT cek_freelancer(?) AS isFl, cek_klien(?) AS isKl, cek_freelancer(?) AS klAsFl`, [flId, klId, klId]);
         recordResult('Black-Box (Function)', 'BB-FN-05', 'cek_freelancer & cek_klien', fnRole.isFl === 1 && fnRole.isKl === 1 && fnRole.klAsFl === 0);
 
-        const badOldPassErr = await expectSqlError(
-            () => conn.query(`CALL mengubah_pengguna(?, 'SQL Klien', ?, 'salah123', 'baru1234')`, [klId, klEmail]),
-            'Kata sandi lama salah'
+        const badOldPassErr = await expectRollback(
+            () => conn.query(`CALL mengubah_pengguna(?, 'SQL Klien', ?, 'salah123', 'baru1234')`, [klId, klEmail])
         );
         const [updUserRes] = await conn.query(`CALL mengubah_pengguna(?, 'SQL Klien Edit', ?, '123456', 'baru1234')`, [klId, klEmail]);
         recordResult('White-Box (Procedure)', 'WB-PR-04', 'mengubah_pengguna (sandi lama salah & ubah sukses)', badOldPassErr.ok && updUserRes[0][0].status_kata_sandi === 'Diubah');
 
-        const badHargaErr = await expectSqlError(() => conn.query(`CALL membuat_jasa(?, 1, 'Nol', 'Desc', 0)`, [flId]), 'Data jasa tidak valid');
+        const badHargaErr = await expectRollback(() => conn.query(`CALL membuat_jasa(?, 1, 'Nol', 'Desc', 0)`, [flId]));
         const [resJasa] = await conn.query(`CALL membuat_jasa(?, 1, ?, 'Desc SQL', 350000)`, [flId, `Jasa SQL ${ts}`]);
         const jasaId = resJasa[0][0].id_jasa;
         cleanupLogRefIds.push(jasaId);
 
-        const wrongOwnerJasaErr = await expectSqlError(() => conn.query(`CALL mengubah_jasa(?, ?, 1, 'Hack', 'Desc', 100000)`, [jasaId, klId]), 'bukan milik freelancer');
+        const wrongOwnerJasaErr = await expectRollback(() => conn.query(`CALL mengubah_jasa(?, ?, 1, 'Hack', 'Desc', 100000)`, [jasaId, klId]));
         const [updJasa] = await conn.query(`CALL mengubah_jasa(?, ?, 1, ?, 'Desc Edited', 450000)`, [jasaId, flId, `Jasa SQL Edit ${ts}`]);
         const [[jasaLog]] = await conn.query(`SELECT COUNT(*) AS cnt FROM log_aktivitas WHERE tabel_terkait = 'jasa' AND id_referensi = ? AND aksi = 'INSERT'`, [jasaId]);
         recordResult('White-Box (Procedure)', 'WB-PR-05', 'membuat_jasa & mengubah_jasa + cek owner', badHargaErr.ok && wrongOwnerJasaErr.ok && Number(updJasa[0][0].harga) === 450000);
@@ -116,18 +130,18 @@ async function runTests() {
         const [listRecAfter] = await conn.query(`CALL daftar_rekomendasi(?)`, [klId]);
         recordResult('White-Box (Procedure)', 'WB-PR-06', 'mendapatkan_rekomendasi, daftar_rekomendasi & menghapus_rekomendasi', listRec[0].length === 1 && listRecAfter[0].length === 0);
 
-        const pastDateErr = await expectSqlError(() => conn.query(`CALL membuat_pesanan(?, ?, DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY))`, [klId, jasaId]), 'batas waktu tidak valid');
+        const pastDateErr = await expectRollback(() => conn.query(`CALL membuat_pesanan(?, ?, DATE_SUB(CURRENT_DATE, INTERVAL 1 DAY))`, [klId, jasaId]));
         const [resPes] = await conn.query(`CALL membuat_pesanan(?, ?, DATE_ADD(CURRENT_DATE, INTERVAL 7 DAY))`, [klId, jasaId]);
         const pesId = resPes[0][0].id_pesanan;
         cleanupLogRefIds.push(pesId);
 
-        const rateEarlyErr = await expectSqlError(() => conn.query(`CALL memberikan_rating(?, ?, 5.0)`, [pesId, klId]), 'Pesanan belum Selesai');
+        const rateEarlyErr = await expectRollback(() => conn.query(`CALL memberikan_rating(?, ?, 5.0)`, [pesId, klId]));
         await conn.query(`CALL mengkonfirmasi_pesanan(?, ?)`, [pesId, klId]);
         const [[bolehBefore]] = await conn.query(`SELECT cek_pesanan_boleh_rating(?, ?) AS ok`, [pesId, klId]);
         await conn.query(`CALL memberikan_rating(?, ?, 4.5)`, [pesId, klId]);
         const [[bolehAfter]] = await conn.query(`SELECT cek_pesanan_boleh_rating(?, ?) AS ok`, [pesId, klId]);
-        const dupRateErr = await expectSqlError(() => conn.query(`CALL memberikan_rating(?, ?, 4.0)`, [pesId, klId]), 'sudah diberi rating');
-        const doubleConfirmErr = await expectSqlError(() => conn.query(`CALL mengkonfirmasi_pesanan(?, ?)`, [pesId, klId]), 'tidak berstatus Diproses');
+        const dupRateErr = await expectRollback(() => conn.query(`CALL memberikan_rating(?, ?, 4.0)`, [pesId, klId]));
+        const doubleConfirmErr = await expectRollback(() => conn.query(`CALL mengkonfirmasi_pesanan(?, ?)`, [pesId, klId]));
 
         const [[pesLogs]] = await conn.query(`SELECT COUNT(*) AS cnt FROM log_aktivitas WHERE tabel_terkait = 'pesanan' AND id_referensi = ?`, [pesId]);
         recordResult('White-Box (Procedure)', 'WB-PR-07', 'membuat_pesanan, mengkonfirmasi_pesanan, memberikan_rating & branches', pastDateErr.ok && rateEarlyErr.ok && bolehBefore.ok === 1 && bolehAfter.ok === 0 && dupRateErr.ok);
@@ -136,10 +150,10 @@ async function runTests() {
         const [resPes2] = await conn.query(`CALL membuat_pesanan(?, ?, DATE_ADD(CURRENT_DATE, INTERVAL 3 DAY))`, [klId, jasaId]);
         const pesId2 = resPes2[0][0].id_pesanan;
         cleanupLogRefIds.push(pesId2);
-        const flFinishErr = await expectSqlError(() => conn.query(`CALL mengubah_status_pesanan(?, ?, 'Selesai')`, [pesId2, flId]), 'Hanya klien');
+        const flFinishErr = await expectRollback(() => conn.query(`CALL mengubah_status_pesanan(?, ?, 'Selesai')`, [pesId2, flId]));
         recordResult('White-Box (Procedure)', 'WB-PR-11', 'double konfirmasi ditolak & freelancer ditolak menyelesaikan pesanan', doubleConfirmErr.ok && flFinishErr.ok);
 
-        const unrelatedCancelErr = await expectSqlError(() => conn.query(`CALL membatalkan_pesanan(?, 5)`, [pesId2]), 'tidak terkait');
+        const unrelatedCancelErr = await expectRollback(() => conn.query(`CALL membatalkan_pesanan(?, 5)`, [pesId2]));
         await conn.query(`CALL membatalkan_pesanan(?, ?)`, [pesId2, flId]);
         await conn.query(`CALL menghapus_pesanan(?, ?)`, [pesId2, klId]);
         const [[sisaPes2]] = await conn.query(`SELECT COUNT(*) AS cnt FROM pesanan WHERE id_pesanan = ?`, [pesId2]);
@@ -189,12 +203,12 @@ async function runTests() {
 
         await conn.query(`CALL menghapus_pengguna(?)`, [klId]);
 
-        const sqlBadLogin = await expectSqlError(() => conn.query(`CALL login_pengguna('siti@gmail.com', 'salah')`), 'Email atau kata sandi salah');
+        const sqlBadLogin = await expectRollback(() => conn.query(`CALL login_pengguna('siti@gmail.com', 'salah')`));
         await conn.query(`CALL login_pengguna('siti@gmail.com', '123456')`);
         const [[loginVar]] = await conn.query(`SELECT @id_login AS id`);
         await conn.query(`CALL logout_pengguna(4)`);
         const [[logoutVar]] = await conn.query(`SELECT @id_login AS id`);
-        const dupLogoutErr = await expectSqlError(() => conn.query(`CALL logout_pengguna(4)`), 'tidak sedang login');
+        const dupLogoutErr = await expectRollback(() => conn.query(`CALL logout_pengguna(4)`));
         recordResult('White-Box (Procedure)', 'WB-PR-10', 'login_pengguna & logout_pengguna SQL procedure branches', sqlBadLogin.ok && loginVar.id === 4 && logoutVar.id === null && dupLogoutErr.ok);
 
         const [resTempKl] = await conn.query(`CALL membuat_akun(?, ?, '123456', 'Klien')`, ['Klien Cascade', `kl.casc.${ts}@gmail.com`]);
@@ -362,6 +376,8 @@ async function runTests() {
             }
             await conn.end();
         }
+        if (srv) await new Promise((resolve) => srv.close(resolve));
+        await pool.end();
     }
 
     if (results.length > 0) {

@@ -37,18 +37,7 @@ async function authenticateToken(req, res, next) {
             }
         }
 
-        let user;
-        try {
-            user = await penggunaModel.findById(decoded.id_pengguna);
-        } catch (err) {
-            if (err && err.sqlState === '45000') {
-                return res.status(401).json({
-                    status: 'fail',
-                    message: 'Akun tidak ditemukan atau sudah dihapus.'
-                });
-            }
-            throw err;
-        }
+        const user = await penggunaModel.findById(decoded.id_pengguna);
 
         if (!user) {
             return res.status(401).json({

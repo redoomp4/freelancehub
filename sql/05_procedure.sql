@@ -6,32 +6,25 @@ CREATE PROCEDURE membuat_akun(
  IN nama_baru VARCHAR(100), IN email_baru VARCHAR(150),
  IN kata_sandi_baru VARCHAR(255), IN peran_baru VARCHAR(20))
 BEGIN
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
-
  START TRANSACTION;
 
- IF nama_baru IS NULL OR TRIM(nama_baru) = ''
-    OR kata_sandi_baru IS NULL OR TRIM(kata_sandi_baru) = ''
-    OR cek_format_email(email_baru) = 0
-    OR cek_email_terdaftar(TRIM(email_baru)) > 0
-    OR cek_peran_valid(peran_baru) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data akun tidak valid atau email sudah digunakan';
+ IF nama_baru IS NOT NULL AND TRIM(nama_baru) <> ''
+    AND kata_sandi_baru IS NOT NULL AND TRIM(kata_sandi_baru) <> ''
+    AND cek_format_email(email_baru) = 1
+    AND cek_email_terdaftar(TRIM(email_baru)) = 0
+    AND cek_peran_valid(peran_baru) = 1 THEN
+  INSERT INTO pengguna (nama,email,kata_sandi,peran)
+  VALUES (
+   TRIM(nama_baru),
+   TRIM(email_baru),
+   IF(kata_sandi_baru LIKE '$2a$%' OR kata_sandi_baru LIKE '$2b$%', kata_sandi_baru, SHA2(kata_sandi_baru,256)),
+   peran_baru
+  );
+  COMMIT;
+  SELECT id_pengguna, nama, email, peran FROM pengguna WHERE id_pengguna = LAST_INSERT_ID();
+ ELSE
+  ROLLBACK;
  END IF;
-
- INSERT INTO pengguna (nama,email,kata_sandi,peran)
- VALUES (
-  TRIM(nama_baru),
-  TRIM(email_baru),
-  IF(kata_sandi_baru LIKE '$2a$%' OR kata_sandi_baru LIKE '$2b$%', kata_sandi_baru, SHA2(kata_sandi_baru,256)),
-  peran_baru
- );
- COMMIT;
-
- SELECT id_pengguna, nama, email, peran FROM pengguna WHERE id_pengguna = LAST_INSERT_ID();
 END $$
 
 DROP PROCEDURE IF EXISTS mencari_jasa $$
@@ -79,19 +72,17 @@ CREATE PROCEDURE mencari_pesanan(
  IN status_pesanan VARCHAR(20)
 )
 BEGIN
- IF p_id_pengguna IS NULL OR cek_pengguna_ada(p_id_pengguna) = 0
-    OR (status_pesanan IS NOT NULL AND cek_status_pesanan_valid(status_pesanan) = 0) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Parameter pencarian pesanan tidak valid';
+ IF p_id_pengguna IS NOT NULL AND cek_pengguna_ada(p_id_pengguna) = 1
+    AND (status_pesanan IS NULL OR cek_status_pesanan_valid(status_pesanan) = 1) THEN
+  SELECT id_pesanan, id_klien, nama_klien,
+         id_jasa, nama_jasa, tanggal_pesan,
+         batas_waktu, total_harga, skor_rating, status
+  FROM view_status_pesanan
+  WHERE id_klien = p_id_pengguna
+    AND (kata_kunci IS NULL OR nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
+    AND (status_pesanan IS NULL OR status = status_pesanan)
+  ORDER BY tanggal_pesan DESC, id_pesanan DESC;
  END IF;
-
- SELECT id_pesanan, id_klien, nama_klien,
-        id_jasa, nama_jasa, tanggal_pesan,
-        batas_waktu, total_harga, skor_rating, status
- FROM view_status_pesanan
- WHERE id_klien = p_id_pengguna
-   AND (kata_kunci IS NULL OR nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
-   AND (status_pesanan IS NULL OR status = status_pesanan)
- ORDER BY tanggal_pesan DESC, id_pesanan DESC;
 END $$
 
 DROP PROCEDURE IF EXISTS mendapatkan_rekomendasi $$
@@ -99,11 +90,6 @@ CREATE PROCEDURE mendapatkan_rekomendasi(IN id_klien INT, IN kategori_pilihan IN
 BEGIN
  DECLARE jasa_terpilih INT DEFAULT NULL;
  DECLARE rata_rating DECIMAL(3,2) DEFAULT NULL;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -115,55 +101,42 @@ BEGIN
  ORDER BY AVG(p.skor_rating) DESC, j.harga ASC, j.id_jasa ASC
  LIMIT 1;
 
- IF cek_klien(id_klien) = 0 OR jasa_terpilih IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Klien atau jasa pada kategori tersebut tidak ditemukan';
+ IF cek_klien(id_klien) = 1 AND jasa_terpilih IS NOT NULL THEN
+  INSERT INTO rekomendasi_ai (id_pengguna, id_jasa) VALUES (id_klien, jasa_terpilih);
+  COMMIT;
+  SELECT r.id_rekomendasi, v.id_jasa, v.nama_jasa, v.harga, v.nama_kategori, v.nama_freelancer,
+         rata_rating AS rata_rata_rating
+  FROM rekomendasi_ai r
+  JOIN view_daftar_jasa v ON v.id_jasa = r.id_jasa
+  WHERE r.id_rekomendasi = LAST_INSERT_ID();
+ ELSE
+  ROLLBACK;
  END IF;
-
- INSERT INTO rekomendasi_ai (id_pengguna, id_jasa) VALUES (id_klien, jasa_terpilih);
- COMMIT;
-
- SELECT r.id_rekomendasi, v.id_jasa, v.nama_jasa, v.harga, v.nama_kategori, v.nama_freelancer,
-        rata_rating AS rata_rata_rating,
-        IF(rata_rating IS NULL, 'Harga termurah (belum ada rating)', 'Rata-rata rating tertinggi') AS dasar_rekomendasi
- FROM rekomendasi_ai r
- JOIN view_daftar_jasa v ON v.id_jasa = r.id_jasa
- WHERE r.id_rekomendasi = LAST_INSERT_ID();
 END $$
 
 DROP PROCEDURE IF EXISTS membuat_pesanan $$
 CREATE PROCEDURE membuat_pesanan(IN id_klien INT, IN jasa_pilihan INT, IN tanggal_deadline DATE)
 BEGIN
  DECLARE total_pesanan DECIMAL(15,2);
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
  SET total_pesanan = hitung_total_harga(jasa_pilihan);
 
- IF cek_klien(id_klien) = 0 OR total_pesanan IS NULL OR cek_batas_waktu_valid(tanggal_deadline) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data pesanan atau batas waktu tidak valid';
+ IF cek_klien(id_klien) = 1 AND total_pesanan IS NOT NULL AND cek_batas_waktu_valid(tanggal_deadline) = 1 THEN
+  INSERT INTO pesanan (id_pengguna, id_jasa, tanggal_pesan, batas_waktu, total_harga)
+  VALUES (id_klien, jasa_pilihan, CURRENT_DATE, tanggal_deadline, total_pesanan);
+  COMMIT;
+  SELECT * FROM view_status_pesanan WHERE id_pesanan = LAST_INSERT_ID();
+ ELSE
+  ROLLBACK;
  END IF;
-
- INSERT INTO pesanan (id_pengguna, id_jasa, tanggal_pesan, batas_waktu, total_harga)
- VALUES (id_klien, jasa_pilihan, CURRENT_DATE, tanggal_deadline, total_pesanan);
- COMMIT;
-
- SELECT * FROM view_status_pesanan WHERE id_pesanan = LAST_INSERT_ID();
 END $$
 
 DROP PROCEDURE IF EXISTS mengkonfirmasi_pesanan $$
 CREATE PROCEDURE mengkonfirmasi_pesanan(IN nomor_pesanan INT, IN id_klien INT)
 BEGIN
  DECLARE status_sekarang VARCHAR(20) DEFAULT NULL;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -171,27 +144,20 @@ BEGIN
  WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien
  FOR UPDATE;
 
- IF status_sekarang IS NULL OR status_sekarang <> 'Diproses' THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak ditemukan atau tidak berstatus Diproses';
+ IF status_sekarang = 'Diproses' THEN
+  UPDATE pesanan SET status = 'Selesai'
+  WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien AND status = 'Diproses';
+  COMMIT;
+  SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
+ ELSE
+  ROLLBACK;
  END IF;
-
- UPDATE pesanan SET status = 'Selesai'
- WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien AND status = 'Diproses';
-
- COMMIT;
-
- SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
 END $$
 
 DROP PROCEDURE IF EXISTS memberikan_rating $$
 CREATE PROCEDURE memberikan_rating(IN nomor_pesanan INT, IN id_klien INT, IN rating_diberikan DECIMAL(2,1))
 BEGIN
  DECLARE ditemukan INT DEFAULT NULL;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -199,28 +165,23 @@ BEGIN
  WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien
  FOR UPDATE;
 
- IF ditemukan IS NULL OR cek_rating(rating_diberikan) = 0 OR cek_pesanan_boleh_rating(nomor_pesanan, id_klien) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan belum Selesai, sudah diberi rating, atau skor tidak valid';
+ IF ditemukan IS NOT NULL
+    AND cek_rating(rating_diberikan) = 1
+    AND cek_pesanan_boleh_rating(nomor_pesanan, id_klien) = 1 THEN
+  UPDATE pesanan SET skor_rating = rating_diberikan
+  WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien
+    AND status = 'Selesai' AND skor_rating IS NULL;
+  COMMIT;
+  SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
+ ELSE
+  ROLLBACK;
  END IF;
-
- UPDATE pesanan SET skor_rating = rating_diberikan
- WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien
-   AND status = 'Selesai' AND skor_rating IS NULL;
-
- COMMIT;
-
- SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
 END $$
 
 DROP PROCEDURE IF EXISTS menghapus_rekomendasi $$
 CREATE PROCEDURE menghapus_rekomendasi(IN nomor_rekomendasi INT, IN id_klien INT)
 BEGIN
  DECLARE ditemukan INT DEFAULT NULL;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -228,12 +189,13 @@ BEGIN
  WHERE id_rekomendasi = nomor_rekomendasi AND id_pengguna = id_klien
  FOR UPDATE;
 
- IF ditemukan IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Rekomendasi tidak ditemukan atau bukan milik klien';
+ IF ditemukan IS NOT NULL THEN
+  DELETE FROM rekomendasi_ai WHERE id_rekomendasi = nomor_rekomendasi AND id_pengguna = id_klien;
+  COMMIT;
+  SELECT nomor_rekomendasi AS id_rekomendasi_dihapus;
+ ELSE
+  ROLLBACK;
  END IF;
-
- DELETE FROM rekomendasi_ai WHERE id_rekomendasi = nomor_rekomendasi AND id_pengguna = id_klien;
- COMMIT;
 END $$
 
 DROP PROCEDURE IF EXISTS membuat_jasa $$
@@ -241,23 +203,18 @@ CREATE PROCEDURE membuat_jasa(
  IN id_freelancer INT, IN kategori_pilihan INT,
  IN nama_baru VARCHAR(150), IN deskripsi_baru TEXT, IN harga_baru DECIMAL(15,2))
 BEGIN
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
-
  START TRANSACTION;
 
- IF cek_freelancer(id_freelancer) = 0 OR cek_kategori(kategori_pilihan) = 0 OR cek_harga_valid(harga_baru) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data jasa tidak valid';
+ IF cek_freelancer(id_freelancer) = 1
+    AND cek_kategori(kategori_pilihan) = 1
+    AND cek_harga_valid(harga_baru) = 1 THEN
+  INSERT INTO jasa (id_pengguna, id_kategori, nama_jasa, deskripsi, harga)
+  VALUES (id_freelancer, kategori_pilihan, nama_baru, deskripsi_baru, harga_baru);
+  COMMIT;
+  SELECT * FROM view_daftar_jasa WHERE id_jasa = LAST_INSERT_ID();
+ ELSE
+  ROLLBACK;
  END IF;
-
- INSERT INTO jasa (id_pengguna, id_kategori, nama_jasa, deskripsi, harga)
- VALUES (id_freelancer, kategori_pilihan, nama_baru, deskripsi_baru, harga_baru);
- COMMIT;
-
- SELECT * FROM view_daftar_jasa WHERE id_jasa = LAST_INSERT_ID();
 END $$
 
 DROP PROCEDURE IF EXISTS mengubah_jasa $$
@@ -266,11 +223,6 @@ CREATE PROCEDURE mengubah_jasa(
  IN nama_baru VARCHAR(150), IN deskripsi_baru TEXT, IN harga_baru DECIMAL(15,2))
 BEGIN
  DECLARE ditemukan INT DEFAULT NULL;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -278,17 +230,18 @@ BEGIN
  WHERE id_jasa = nomor_jasa AND id_pengguna = id_freelancer
  FOR UPDATE;
 
- IF ditemukan IS NULL OR cek_kategori(kategori_pilihan) = 0 OR cek_harga_valid(harga_baru) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data jasa tidak valid atau bukan milik freelancer';
+ IF ditemukan IS NOT NULL
+    AND cek_kategori(kategori_pilihan) = 1
+    AND cek_harga_valid(harga_baru) = 1 THEN
+  UPDATE jasa
+  SET id_kategori = kategori_pilihan, nama_jasa = nama_baru,
+      deskripsi = deskripsi_baru, harga = harga_baru
+  WHERE id_jasa = nomor_jasa AND id_pengguna = id_freelancer;
+  COMMIT;
+  SELECT * FROM view_daftar_jasa WHERE id_jasa = nomor_jasa;
+ ELSE
+  ROLLBACK;
  END IF;
-
- UPDATE jasa
- SET id_kategori = kategori_pilihan, nama_jasa = nama_baru,
-     deskripsi = deskripsi_baru, harga = harga_baru
- WHERE id_jasa = nomor_jasa AND id_pengguna = id_freelancer;
- COMMIT;
-
- SELECT * FROM view_daftar_jasa WHERE id_jasa = nomor_jasa;
 END $$
 
 DROP PROCEDURE IF EXISTS menghapus_jasa $$
@@ -296,11 +249,6 @@ CREATE PROCEDURE menghapus_jasa(IN nomor_jasa INT, IN id_freelancer INT)
 BEGIN
  DECLARE ditemukan INT DEFAULT NULL;
  DECLARE jumlah_pesanan INT DEFAULT 0;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -308,18 +256,14 @@ BEGIN
  WHERE id_jasa = nomor_jasa AND id_pengguna = id_freelancer
  FOR UPDATE;
 
- IF ditemukan IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Jasa tidak ditemukan atau bukan milik freelancer';
+ IF ditemukan IS NOT NULL THEN
+  SELECT COUNT(*) INTO jumlah_pesanan FROM pesanan WHERE id_jasa = nomor_jasa;
+  DELETE FROM jasa WHERE id_jasa = nomor_jasa AND id_pengguna = id_freelancer;
+  COMMIT;
+  SELECT nomor_jasa AS id_jasa_dihapus, jumlah_pesanan AS pesanan_ikut_terhapus;
+ ELSE
+  ROLLBACK;
  END IF;
-
- SELECT COUNT(*) INTO jumlah_pesanan FROM pesanan WHERE id_jasa = nomor_jasa;
-
- DELETE FROM jasa WHERE id_jasa = nomor_jasa AND id_pengguna = id_freelancer;
- COMMIT;
-
- SELECT nomor_jasa AS id_jasa_dihapus,
-        jumlah_pesanan AS pesanan_ikut_terhapus,
-        'Jasa berhasil dihapus' AS pesan;
 END $$
 
 DROP PROCEDURE IF EXISTS menghapus_kategori $$
@@ -327,11 +271,6 @@ CREATE PROCEDURE menghapus_kategori(IN id_target INT)
 BEGIN
  DECLARE ditemukan INT DEFAULT NULL;
  DECLARE jumlah_jasa INT DEFAULT 0;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -339,18 +278,14 @@ BEGIN
  WHERE id_kategori = id_target
  FOR UPDATE;
 
- IF ditemukan IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kategori tidak ditemukan';
+ IF ditemukan IS NOT NULL THEN
+  SET jumlah_jasa = cek_kategori_dipakai(id_target);
+  DELETE FROM kategori WHERE id_kategori = id_target;
+  COMMIT;
+  SELECT id_target AS id_kategori_dihapus, jumlah_jasa AS jasa_ikut_terhapus;
+ ELSE
+  ROLLBACK;
  END IF;
-
- SET jumlah_jasa = cek_kategori_dipakai(id_target);
-
- DELETE FROM kategori WHERE id_kategori = id_target;
- COMMIT;
-
- SELECT id_target AS id_kategori_dihapus,
-        jumlah_jasa AS jasa_ikut_terhapus,
-        'Kategori berhasil dihapus' AS pesan;
 END $$
 
 DROP PROCEDURE IF EXISTS mengubah_status_pesanan $$
@@ -360,11 +295,6 @@ BEGIN
  DECLARE status_sekarang VARCHAR(20) DEFAULT NULL;
  DECLARE id_klien_pesanan INT;
  DECLARE id_freelancer_jasa INT;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -375,31 +305,23 @@ BEGIN
  WHERE ps.id_pesanan = nomor_pesanan
  FOR UPDATE;
 
- IF status_sekarang IS NULL OR status_baru IS NULL
-    OR status_baru NOT IN ('Selesai','Dibatalkan')
-    OR status_sekarang <> 'Diproses'
-    OR id_pelaku IS NULL OR id_pelaku NOT IN (id_klien_pesanan, id_freelancer_jasa)
-    OR (status_baru = 'Selesai' AND id_pelaku <> id_klien_pesanan) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Perubahan status tidak valid atau hanya klien yang berhak menyelesaikan';
+ IF status_sekarang = 'Diproses'
+    AND status_baru IN ('Selesai','Dibatalkan')
+    AND id_pelaku IN (id_klien_pesanan, id_freelancer_jasa)
+    AND (status_baru <> 'Selesai' OR id_pelaku = id_klien_pesanan) THEN
+  UPDATE pesanan SET status = status_baru
+  WHERE id_pesanan = nomor_pesanan AND status = 'Diproses';
+  COMMIT;
+  SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
+ ELSE
+  ROLLBACK;
  END IF;
-
- UPDATE pesanan SET status = status_baru
- WHERE id_pesanan = nomor_pesanan AND status = 'Diproses';
-
- COMMIT;
-
- SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
 END $$
 
 DROP PROCEDURE IF EXISTS menghapus_pesanan $$
 CREATE PROCEDURE menghapus_pesanan(IN nomor_pesanan INT, IN id_klien INT)
 BEGIN
  DECLARE status_sekarang VARCHAR(20) DEFAULT NULL;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -407,17 +329,14 @@ BEGIN
  WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien
  FOR UPDATE;
 
- IF status_sekarang IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak ditemukan atau bukan milik klien';
+ IF status_sekarang IS NOT NULL THEN
+  DELETE FROM pesanan
+  WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien;
+  COMMIT;
+  SELECT nomor_pesanan AS id_pesanan_dihapus, status_sekarang AS status_terakhir;
+ ELSE
+  ROLLBACK;
  END IF;
-
- DELETE FROM pesanan
- WHERE id_pesanan = nomor_pesanan AND id_pengguna = id_klien;
- COMMIT;
-
- SELECT nomor_pesanan AS id_pesanan_dihapus,
-        status_sekarang AS status_terakhir,
-        'Pesanan berhasil dihapus' AS pesan;
 END $$
 
 DROP PROCEDURE IF EXISTS menghapus_pengguna $$
@@ -427,11 +346,6 @@ BEGIN
  DECLARE peran_target VARCHAR(20) DEFAULT NULL;
  DECLARE jumlah_jasa INT DEFAULT 0;
  DECLARE jumlah_pesanan INT DEFAULT 0;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -439,23 +353,20 @@ BEGIN
  WHERE id_pengguna = id_target
  FOR UPDATE;
 
- IF ditemukan IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak ditemukan';
+ IF ditemukan IS NOT NULL THEN
+  SELECT COUNT(*) INTO jumlah_jasa FROM jasa WHERE id_pengguna = id_target;
+  SELECT COUNT(*) INTO jumlah_pesanan FROM pesanan
+  WHERE id_pengguna = id_target
+     OR id_jasa IN (SELECT id_jasa FROM jasa WHERE id_pengguna = id_target);
+  DELETE FROM pengguna WHERE id_pengguna = id_target;
+  COMMIT;
+  SELECT id_target AS id_pengguna_dihapus,
+         peran_target AS peran,
+         jumlah_jasa AS jasa_ikut_terhapus,
+         jumlah_pesanan AS pesanan_ikut_terhapus;
+ ELSE
+  ROLLBACK;
  END IF;
-
- SELECT COUNT(*) INTO jumlah_jasa FROM jasa WHERE id_pengguna = id_target;
- SELECT COUNT(*) INTO jumlah_pesanan FROM pesanan
- WHERE id_pengguna = id_target
-    OR id_jasa IN (SELECT id_jasa FROM jasa WHERE id_pengguna = id_target);
-
- DELETE FROM pengguna WHERE id_pengguna = id_target;
- COMMIT;
-
- SELECT id_target AS id_pengguna_dihapus,
-        peran_target AS peran,
-        jumlah_jasa AS jasa_ikut_terhapus,
-        jumlah_pesanan AS pesanan_ikut_terhapus,
-        'Pengguna berhasil dihapus' AS pesan;
 END $$
 
 DROP PROCEDURE IF EXISTS mengubah_pengguna $$
@@ -464,11 +375,6 @@ CREATE PROCEDURE mengubah_pengguna(
  IN sandi_lama VARCHAR(255), IN sandi_baru VARCHAR(255))
 BEGIN
  DECLARE hash_tersimpan VARCHAR(255) DEFAULT NULL;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -476,31 +382,31 @@ BEGIN
  WHERE id_pengguna = id_target
  FOR UPDATE;
 
- IF hash_tersimpan IS NULL
-    OR nama_baru IS NULL OR TRIM(nama_baru) = ''
-    OR cek_format_email(email_baru) = 0
-    OR EXISTS (SELECT 1 FROM pengguna WHERE email = TRIM(email_baru) AND id_pengguna <> id_target)
-    OR (sandi_baru IS NOT NULL AND sandi_baru NOT LIKE '$2a$%' AND sandi_baru NOT LIKE '$2b$%'
-        AND (sandi_lama IS NULL OR hash_tersimpan <> SHA2(sandi_lama,256)
-             OR TRIM(sandi_baru) = '' OR CHAR_LENGTH(sandi_baru) < 6
-             OR BINARY sandi_baru = BINARY sandi_lama)) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data profil tidak valid atau kata sandi lama salah';
+ IF hash_tersimpan IS NOT NULL
+    AND nama_baru IS NOT NULL AND TRIM(nama_baru) <> ''
+    AND cek_format_email(email_baru) = 1
+    AND NOT EXISTS (SELECT 1 FROM pengguna WHERE email = TRIM(email_baru) AND id_pengguna <> id_target)
+    AND (sandi_baru IS NULL
+         OR sandi_baru LIKE '$2a$%' OR sandi_baru LIKE '$2b$%'
+         OR (sandi_lama IS NOT NULL AND hash_tersimpan = SHA2(sandi_lama,256)
+             AND TRIM(sandi_baru) <> '' AND CHAR_LENGTH(sandi_baru) >= 6
+             AND BINARY sandi_baru <> BINARY sandi_lama)) THEN
+  UPDATE pengguna
+  SET nama = TRIM(nama_baru),
+      email = TRIM(email_baru),
+      kata_sandi = IF(
+       sandi_baru IS NULL,
+       kata_sandi,
+       IF(sandi_baru LIKE '$2a$%' OR sandi_baru LIKE '$2b$%', sandi_baru, SHA2(sandi_baru,256))
+      )
+  WHERE id_pengguna = id_target;
+  COMMIT;
+  SELECT id_pengguna, nama, email, peran,
+         IF(sandi_baru IS NULL, 'Tidak diubah', 'Diubah') AS status_kata_sandi
+  FROM view_daftar_pengguna WHERE id_pengguna = id_target;
+ ELSE
+  ROLLBACK;
  END IF;
-
- UPDATE pengguna
- SET nama = TRIM(nama_baru),
-     email = TRIM(email_baru),
-     kata_sandi = IF(
-      sandi_baru IS NULL,
-      kata_sandi,
-      IF(sandi_baru LIKE '$2a$%' OR sandi_baru LIKE '$2b$%', sandi_baru, SHA2(sandi_baru,256))
-     )
- WHERE id_pengguna = id_target;
- COMMIT;
-
- SELECT id_pengguna, nama, email, peran,
-        IF(sandi_baru IS NULL, 'Tidak diubah', 'Diubah') AS status_kata_sandi
- FROM view_daftar_pengguna WHERE id_pengguna = id_target;
 END $$
 
 DROP PROCEDURE IF EXISTS membatalkan_pesanan $$
@@ -509,11 +415,6 @@ BEGIN
  DECLARE status_sekarang VARCHAR(20) DEFAULT NULL;
  DECLARE id_klien_pesanan INT;
  DECLARE id_freelancer_jasa INT;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -524,17 +425,15 @@ BEGIN
  WHERE ps.id_pesanan = nomor_pesanan
  FOR UPDATE;
 
- IF status_sekarang IS NULL OR status_sekarang <> 'Diproses'
-    OR id_pelaku IS NULL OR id_pelaku NOT IN (id_klien_pesanan, id_freelancer_jasa) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pesanan tidak dapat dibatalkan atau pengguna tidak terkait';
+ IF status_sekarang = 'Diproses'
+    AND id_pelaku IN (id_klien_pesanan, id_freelancer_jasa) THEN
+  UPDATE pesanan SET status = 'Dibatalkan'
+  WHERE id_pesanan = nomor_pesanan AND status = 'Diproses';
+  COMMIT;
+  SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
+ ELSE
+  ROLLBACK;
  END IF;
-
- UPDATE pesanan SET status = 'Dibatalkan'
- WHERE id_pesanan = nomor_pesanan AND status = 'Diproses';
-
- COMMIT;
-
- SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
 END $$
 
 DROP PROCEDURE IF EXISTS login_pengguna $$
@@ -548,32 +447,23 @@ BEGIN
  WHERE email = TRIM(email_login)
  LIMIT 1;
 
- IF email_login IS NULL OR TRIM(email_login) = ''
-    OR sandi_login IS NULL OR sandi_login = ''
-    OR id_ditemukan IS NULL OR hash_tersimpan <> SHA2(sandi_login,256) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Email atau kata sandi salah';
+ IF email_login IS NOT NULL AND TRIM(email_login) <> ''
+    AND sandi_login IS NOT NULL AND sandi_login <> ''
+    AND id_ditemukan IS NOT NULL AND hash_tersimpan = SHA2(sandi_login,256) THEN
+  SET @id_login = id_ditemukan;
+  SELECT id_pengguna, nama, email, peran
+  FROM view_daftar_pengguna
+  WHERE id_pengguna = id_ditemukan;
  END IF;
-
- SET @id_login = id_ditemukan;
-
- SELECT id_pengguna, nama, email, peran,
-        'Login berhasil' AS pesan
- FROM view_daftar_pengguna
- WHERE id_pengguna = id_ditemukan;
 END $$
 
 DROP PROCEDURE IF EXISTS logout_pengguna $$
 CREATE PROCEDURE logout_pengguna(IN id_target INT)
 BEGIN
- IF id_target IS NULL OR cek_pengguna_ada(id_target) = 0
-    OR @id_login IS NULL OR @id_login <> id_target THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak ditemukan atau tidak sedang login';
+ IF id_target IS NOT NULL AND cek_pengguna_ada(id_target) = 1 AND @id_login = id_target THEN
+  SET @id_login = NULL;
+  SELECT id_target AS id_pengguna_logout;
  END IF;
-
- SET @id_login = NULL;
-
- SELECT 'Logout berhasil' AS status,
-        'Logout berhasil' AS pesan;
 END $$
 
 DROP PROCEDURE IF EXISTS mengambil_pengguna_by_email $$
@@ -588,49 +478,33 @@ END $$
 DROP PROCEDURE IF EXISTS daftar_rekomendasi $$
 CREATE PROCEDURE daftar_rekomendasi(IN id_klien_cek INT)
 BEGIN
- IF cek_klien(id_klien_cek) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Klien tidak ditemukan';
+ IF cek_klien(id_klien_cek) = 1 THEN
+  SELECT id_rekomendasi, id_klien, nama_klien, id_jasa, nama_jasa, harga, nama_kategori, nama_freelancer
+  FROM view_riwayat_rekomendasi
+  WHERE id_klien = id_klien_cek
+  ORDER BY id_rekomendasi DESC;
  END IF;
-
- SELECT id_rekomendasi, id_klien, nama_klien, id_jasa, nama_jasa, harga, nama_kategori, nama_freelancer
- FROM view_riwayat_rekomendasi
- WHERE id_klien = id_klien_cek
- ORDER BY id_rekomendasi DESC;
 END $$
 
 DROP PROCEDURE IF EXISTS membuat_kategori $$
 CREATE PROCEDURE membuat_kategori(IN nama_kategori_baru VARCHAR(100))
 BEGIN
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
-
  START TRANSACTION;
 
- IF nama_kategori_baru IS NULL OR TRIM(nama_kategori_baru) = ''
-    OR EXISTS (SELECT 1 FROM kategori WHERE nama_kategori = TRIM(nama_kategori_baru)) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Nama kategori kosong atau sudah ada';
+ IF nama_kategori_baru IS NOT NULL AND TRIM(nama_kategori_baru) <> ''
+    AND NOT EXISTS (SELECT 1 FROM kategori WHERE nama_kategori = TRIM(nama_kategori_baru)) THEN
+  INSERT INTO kategori (nama_kategori) VALUES (TRIM(nama_kategori_baru));
+  COMMIT;
+  SELECT id_kategori, nama_kategori FROM kategori WHERE id_kategori = LAST_INSERT_ID();
+ ELSE
+  ROLLBACK;
  END IF;
-
- INSERT INTO kategori (nama_kategori) VALUES (TRIM(nama_kategori_baru));
- COMMIT;
-
- SELECT id_kategori, nama_kategori
- FROM kategori
- WHERE id_kategori = LAST_INSERT_ID();
 END $$
 
 DROP PROCEDURE IF EXISTS mengubah_kategori $$
 CREATE PROCEDURE mengubah_kategori(IN id_target INT, IN nama_kategori_baru VARCHAR(100))
 BEGIN
  DECLARE ditemukan INT DEFAULT NULL;
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
 
  START TRANSACTION;
 
@@ -638,45 +512,37 @@ BEGIN
  WHERE id_kategori = id_target
  FOR UPDATE;
 
- IF ditemukan IS NULL OR nama_kategori_baru IS NULL OR TRIM(nama_kategori_baru) = ''
-    OR EXISTS (SELECT 1 FROM kategori WHERE nama_kategori = TRIM(nama_kategori_baru) AND id_kategori <> id_target) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data kategori tidak valid atau sudah ada';
+ IF ditemukan IS NOT NULL
+    AND nama_kategori_baru IS NOT NULL AND TRIM(nama_kategori_baru) <> ''
+    AND NOT EXISTS (SELECT 1 FROM kategori WHERE nama_kategori = TRIM(nama_kategori_baru) AND id_kategori <> id_target) THEN
+  UPDATE kategori SET nama_kategori = TRIM(nama_kategori_baru) WHERE id_kategori = id_target;
+  COMMIT;
+  SELECT id_kategori, nama_kategori FROM kategori WHERE id_kategori = id_target;
+ ELSE
+  ROLLBACK;
  END IF;
-
- UPDATE kategori
- SET nama_kategori = TRIM(nama_kategori_baru)
- WHERE id_kategori = id_target;
- COMMIT;
-
- SELECT id_kategori, nama_kategori
- FROM kategori
- WHERE id_kategori = id_target;
 END $$
 
 DROP PROCEDURE IF EXISTS daftar_jasa_freelancer $$
 CREATE PROCEDURE daftar_jasa_freelancer(IN p_id_freelancer INT)
 BEGIN
- IF cek_freelancer(p_id_freelancer) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Freelancer tidak ditemukan';
+ IF cek_freelancer(p_id_freelancer) = 1 THEN
+  SELECT id_jasa, nama_jasa, harga, id_kategori, nama_kategori,
+         id_freelancer, nama_freelancer, jumlah_pesanan_selesai, rata_rata_rating
+  FROM view_performa_jasa
+  WHERE id_freelancer = p_id_freelancer
+  ORDER BY id_jasa DESC;
  END IF;
-
- SELECT id_jasa, nama_jasa, harga, id_kategori, nama_kategori,
-        id_freelancer, nama_freelancer, jumlah_pesanan_selesai, rata_rata_rating
- FROM view_performa_jasa
- WHERE id_freelancer = p_id_freelancer
- ORDER BY id_jasa DESC;
 END $$
 
 DROP PROCEDURE IF EXISTS mengambil_pengguna_by_id $$
 CREATE PROCEDURE mengambil_pengguna_by_id(IN id_target INT)
 BEGIN
- IF id_target IS NULL OR cek_pengguna_ada(id_target) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Pengguna tidak ditemukan';
+ IF id_target IS NOT NULL AND cek_pengguna_ada(id_target) = 1 THEN
+  SELECT id_pengguna, nama, email, peran, jumlah_jasa, jumlah_pesanan
+  FROM view_daftar_pengguna
+  WHERE id_pengguna = id_target;
  END IF;
-
- SELECT id_pengguna, nama, email, peran, jumlah_jasa, jumlah_pesanan
- FROM view_daftar_pengguna
- WHERE id_pengguna = id_target;
 END $$
 
 DROP PROCEDURE IF EXISTS daftar_kategori $$
@@ -690,10 +556,6 @@ END $$
 DROP PROCEDURE IF EXISTS detail_jasa $$
 CREATE PROCEDURE detail_jasa(IN p_id_jasa INT)
 BEGIN
- IF p_id_jasa IS NULL OR NOT EXISTS (SELECT 1 FROM jasa WHERE id_jasa = p_id_jasa) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Jasa tidak ditemukan';
- END IF;
-
  SELECT j.id_jasa, j.nama_jasa, j.deskripsi, j.harga,
         v.id_kategori, v.nama_kategori,
         v.id_freelancer, v.nama_freelancer,
@@ -710,26 +572,18 @@ CREATE PROCEDURE logout_token(
  IN p_expired_at DATETIME
 )
 BEGIN
- DECLARE EXIT HANDLER FOR SQLEXCEPTION
- BEGIN
-  ROLLBACK;
-  RESIGNAL;
- END;
-
  START TRANSACTION;
 
- IF p_jti IS NULL OR TRIM(p_jti) = ''
-    OR p_id_pengguna IS NULL OR cek_pengguna_ada(p_id_pengguna) = 0
-    OR p_expired_at IS NULL THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Data token logout tidak valid';
+ IF p_jti IS NOT NULL AND TRIM(p_jti) <> ''
+    AND p_id_pengguna IS NOT NULL AND cek_pengguna_ada(p_id_pengguna) = 1
+    AND p_expired_at IS NOT NULL THEN
+  INSERT IGNORE INTO revoked_token (jti, id_pengguna, expired_at)
+  VALUES (TRIM(p_jti), p_id_pengguna, p_expired_at);
+  COMMIT;
+  SELECT p_jti AS jti_dicabut;
+ ELSE
+  ROLLBACK;
  END IF;
-
- INSERT IGNORE INTO revoked_token (jti, id_pengguna, expired_at)
- VALUES (TRIM(p_jti), p_id_pengguna, p_expired_at);
- COMMIT;
-
- SELECT 'Logout berhasil' AS status,
-        'Token berhasil dicabut' AS pesan;
 END $$
 
 DROP PROCEDURE IF EXISTS cek_token_revoked $$
@@ -747,36 +601,31 @@ CREATE PROCEDURE mencari_pesanan_freelancer(
  IN status_pesanan VARCHAR(20)
 )
 BEGIN
- IF p_id_freelancer IS NULL OR cek_freelancer(p_id_freelancer) = 0
-    OR (status_pesanan IS NOT NULL AND cek_status_pesanan_valid(status_pesanan) = 0) THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Parameter pesanan freelancer tidak valid';
+ IF p_id_freelancer IS NOT NULL AND cek_freelancer(p_id_freelancer) = 1
+    AND (status_pesanan IS NULL OR cek_status_pesanan_valid(status_pesanan) = 1) THEN
+  SELECT ps.id_pesanan, ps.id_pengguna AS id_klien, u.nama AS nama_klien,
+         ps.id_jasa, j.nama_jasa, ps.tanggal_pesan, ps.batas_waktu,
+         ps.total_harga, ps.skor_rating, ps.status
+  FROM pesanan ps
+  JOIN pengguna u ON u.id_pengguna = ps.id_pengguna
+  JOIN jasa j ON j.id_jasa = ps.id_jasa
+  WHERE j.id_pengguna = p_id_freelancer
+    AND (kata_kunci IS NULL OR j.nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
+    AND (status_pesanan IS NULL OR ps.status = status_pesanan)
+  ORDER BY ps.tanggal_pesan DESC, ps.id_pesanan DESC;
  END IF;
-
- SELECT ps.id_pesanan, ps.id_pengguna AS id_klien, u.nama AS nama_klien,
-        ps.id_jasa, j.nama_jasa, ps.tanggal_pesan, ps.batas_waktu,
-        ps.total_harga, ps.skor_rating, ps.status
- FROM pesanan ps
- JOIN pengguna u ON u.id_pengguna = ps.id_pengguna
- JOIN jasa j ON j.id_jasa = ps.id_jasa
- WHERE j.id_pengguna = p_id_freelancer
-   AND (kata_kunci IS NULL OR j.nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
-   AND (status_pesanan IS NULL OR ps.status = status_pesanan)
- ORDER BY ps.tanggal_pesan DESC, ps.id_pesanan DESC;
 END $$
 
 DROP PROCEDURE IF EXISTS rekomendasi_jasa_by_kategori $$
 CREATE PROCEDURE rekomendasi_jasa_by_kategori(IN p_id_kategori INT)
 BEGIN
- IF p_id_kategori IS NOT NULL AND cek_kategori(p_id_kategori) = 0 THEN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kategori tidak ditemukan';
+ IF p_id_kategori IS NULL OR cek_kategori(p_id_kategori) = 1 THEN
+  SELECT id_jasa, nama_jasa, harga, id_kategori, nama_kategori,
+         id_freelancer, nama_freelancer, jumlah_pesanan_selesai, rata_rata_rating
+  FROM view_performa_jasa
+  WHERE (p_id_kategori IS NULL OR id_kategori = p_id_kategori)
+  ORDER BY rata_rata_rating DESC, harga ASC, id_jasa ASC;
  END IF;
-
- SELECT id_jasa, nama_jasa, harga, id_kategori, nama_kategori,
-        id_freelancer, nama_freelancer, jumlah_pesanan_selesai, rata_rata_rating,
-        IF(rata_rata_rating IS NULL, 'Harga termurah (belum ada rating)', 'Rata-rata rating tertinggi') AS dasar_rekomendasi
- FROM view_performa_jasa
- WHERE (p_id_kategori IS NULL OR id_kategori = p_id_kategori)
- ORDER BY rata_rata_rating DESC, harga ASC, id_jasa ASC;
 END $$
 
 DELIMITER ;

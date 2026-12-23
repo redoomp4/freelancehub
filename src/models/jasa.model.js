@@ -1,5 +1,11 @@
 const pool = require('../config/db');
 
+function badRequest(message) {
+    const err = new Error(message);
+    err.statusCode = 400;
+    return err;
+}
+
 class JasaModel {
     async searchPaginated(kataKunci, batasHarga, limit, offset) {
         const [results] = await pool.query('CALL mencari_jasa_paginated(?, ?, ?, ?)', [
@@ -8,17 +14,23 @@ class JasaModel {
             limit,
             offset
         ]);
-        return results[0] || [];
+        return Array.isArray(results) && Array.isArray(results[0]) ? results[0] : [];
     }
 
     async findByFreelancer(idFreelancer) {
         const [results] = await pool.query('CALL daftar_jasa_freelancer(?)', [idFreelancer]);
-        return results[0] || [];
+        if (!Array.isArray(results) || !Array.isArray(results[0])) {
+            throw badRequest('Freelancer tidak ditemukan.');
+        }
+        return results[0];
     }
 
     async findById(idJasa) {
         const [results] = await pool.query('CALL detail_jasa(?)', [idJasa]);
-        return results[0] && results[0][0] ? results[0][0] : null;
+        if (!Array.isArray(results) || !Array.isArray(results[0]) || !results[0][0]) {
+            throw badRequest('Jasa tidak ditemukan.');
+        }
+        return results[0][0];
     }
 
     async create(idFreelancer, idKategori, namaJasa, deskripsi, harga) {
@@ -29,6 +41,9 @@ class JasaModel {
             deskripsi,
             harga
         ]);
+        if (!Array.isArray(results) || !Array.isArray(results[0]) || !results[0][0]) {
+            throw badRequest('Data jasa tidak valid.');
+        }
         return results[0][0];
     }
 
@@ -41,11 +56,17 @@ class JasaModel {
             deskripsi,
             harga
         ]);
+        if (!Array.isArray(results) || !Array.isArray(results[0]) || !results[0][0]) {
+            throw badRequest('Data jasa tidak valid atau bukan milik freelancer.');
+        }
         return results[0][0];
     }
 
     async remove(idJasa, idFreelancer) {
         const [results] = await pool.query('CALL menghapus_jasa(?, ?)', [idJasa, idFreelancer]);
+        if (!Array.isArray(results) || !Array.isArray(results[0]) || !results[0][0]) {
+            throw badRequest('Jasa tidak ditemukan atau bukan milik freelancer.');
+        }
         return results[0][0];
     }
 }
