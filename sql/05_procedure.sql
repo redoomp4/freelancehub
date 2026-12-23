@@ -873,4 +873,19 @@ BEGIN
  ORDER BY ps.tanggal_pesan DESC, ps.id_pesanan DESC;
 END //
 
+DROP PROCEDURE IF EXISTS rekomendasi_jasa_by_kategori //
+CREATE PROCEDURE rekomendasi_jasa_by_kategori(IN p_id_kategori INT)
+BEGIN
+ IF p_id_kategori IS NOT NULL AND cek_kategori(p_id_kategori) = 0 THEN
+  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kategori tidak ditemukan';
+ END IF;
+
+ SELECT id_jasa, nama_jasa, harga, id_kategori, nama_kategori,
+        id_freelancer, nama_freelancer, jumlah_pesanan_selesai, rata_rata_rating,
+        IF(rata_rata_rating IS NULL, 'Harga termurah (belum ada rating)', 'Rata-rata rating tertinggi') AS dasar_rekomendasi
+ FROM view_performa_jasa
+ WHERE (p_id_kategori IS NULL OR id_kategori = p_id_kategori)
+ ORDER BY rata_rata_rating DESC, harga ASC, id_jasa ASC;
+END //
+
 DELIMITER ;

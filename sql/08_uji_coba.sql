@@ -84,7 +84,8 @@ CALL detail_jasa(@id_jasa);
 CALL mencari_jasa('Uji Full', 500000);
 CALL mencari_jasa_paginated('Uji Full', 500000, 10, 0);
 
--- 3D. Rekomendasi AI (Buat, Daftar, Hapus)
+-- 3D. Rekomendasi AI (Lihat Tanpa Simpan, Buat, Daftar, Hapus)
+CALL rekomendasi_jasa_by_kategori(1);
 CALL mendapatkan_rekomendasi(@id_kl, 1);
 SET @id_rek = (SELECT id_rekomendasi FROM rekomendasi_ai WHERE id_pengguna = @id_kl ORDER BY id_rekomendasi DESC LIMIT 1);
 CALL daftar_rekomendasi(@id_kl);

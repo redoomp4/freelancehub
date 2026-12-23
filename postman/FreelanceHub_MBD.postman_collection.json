@@ -153,6 +153,37 @@
           ]
         },
         {
+          "name": "4b. Lihat Rekomendasi Tanpa Simpan (GET /rekomendasi?id_kategori=1)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rekomendasi?id_kategori=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["rekomendasi"],
+              "query": [
+                { "key": "id_kategori", "value": "1" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "4c. Lihat Riwayat Rekomendasi Saya (GET /rekomendasi)",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/rekomendasi",
+              "host": ["{{baseUrl}}"],
+              "path": ["rekomendasi"]
+            }
+          }
+        },
+        {
           "name": "5. Membuat Pesanan Jasa (POST /pesanan)",
           "request": {
             "method": "POST",

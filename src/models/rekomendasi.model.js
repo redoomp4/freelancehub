@@ -6,6 +6,11 @@ class RekomendasiModel {
         return results[0] || [];
     }
 
+    async previewByCategory(idKategori) {
+        const [results] = await pool.query('CALL rekomendasi_jasa_by_kategori(?)', [idKategori]);
+        return results[0] || [];
+    }
+
     async create(idKlien, idKategori) {
         const [results] = await pool.query('CALL mendapatkan_rekomendasi(?, ?)', [
             idKlien,
