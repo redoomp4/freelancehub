@@ -1,9 +1,5 @@
 USE freelancehub;
 
--- ==========================================================
--- 1. USER ADMIN / FULL API EXECUTE (dipakai Express .env)
---    Least Privilege: hanya EXECUTE 28 stored procedure API
--- ==========================================================
 DROP USER IF EXISTS 'api_freelancer'@'localhost';
 CREATE USER 'api_freelancer'@'localhost' IDENTIFIED BY 'Rahasia123!';
 
@@ -22,7 +18,6 @@ GRANT EXECUTE ON PROCEDURE freelancehub.mencari_pesanan TO 'api_freelancer'@'loc
 GRANT EXECUTE ON PROCEDURE freelancehub.mencari_pesanan_freelancer TO 'api_freelancer'@'localhost';
 
 GRANT EXECUTE ON PROCEDURE freelancehub.mengkonfirmasi_pesanan TO 'api_freelancer'@'localhost';
-
 GRANT EXECUTE ON PROCEDURE freelancehub.memberikan_rating TO 'api_freelancer'@'localhost';
 
 GRANT EXECUTE ON PROCEDURE freelancehub.membuat_akun TO 'api_freelancer'@'localhost';
@@ -47,10 +42,6 @@ GRANT EXECUTE ON PROCEDURE freelancehub.menghapus_rekomendasi TO 'api_freelancer
 GRANT EXECUTE ON PROCEDURE freelancehub.membatalkan_pesanan TO 'api_freelancer'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.menghapus_pesanan TO 'api_freelancer'@'localhost';
 
--- ==========================================================
--- 2. USER KLIEN 1 (hanya EXECUTE 20 procedure Klien & Auth)
---    Tidak boleh kelola kategori/jasa freelancer atau query tabel
--- ==========================================================
 DROP USER IF EXISTS 'klien_1'@'localhost';
 CREATE USER 'klien_1'@'localhost' IDENTIFIED BY 'Klien123!';
 
@@ -76,10 +67,6 @@ GRANT EXECUTE ON PROCEDURE freelancehub.memberikan_rating TO 'klien_1'@'localhos
 GRANT EXECUTE ON PROCEDURE freelancehub.membatalkan_pesanan TO 'klien_1'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.menghapus_pesanan TO 'klien_1'@'localhost';
 
--- ==========================================================
--- 3. USER KLIEN 2 (hanya EXECUTE 20 procedure Klien & Auth)
---    Tidak boleh kelola kategori/jasa freelancer atau query tabel
--- ==========================================================
 DROP USER IF EXISTS 'klien_2'@'localhost';
 CREATE USER 'klien_2'@'localhost' IDENTIFIED BY 'Klien123!';
 

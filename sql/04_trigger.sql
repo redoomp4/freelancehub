@@ -1,21 +1,17 @@
 USE freelancehub;
 
-DELIMITER //
+DELIMITER $$
 
-DROP TRIGGER IF EXISTS trg_rating_pesanan_selesai //
-DROP TRIGGER IF EXISTS trg_rating_pesanan_baru //
-DROP TRIGGER IF EXISTS trg_jasa_pemilik_baru //
-DROP TRIGGER IF EXISTS trg_jasa_pemilik_ubah //
-DROP TRIGGER IF EXISTS trg_pengguna_after_insert //
-DROP TRIGGER IF EXISTS trg_rekomendasi_after_insert //
-DROP TRIGGER IF EXISTS trg_kategori_before_delete //
-DROP TRIGGER IF EXISTS trg_jasa_after_insert //
-DROP TRIGGER IF EXISTS trg_jasa_after_update //
-DROP TRIGGER IF EXISTS trg_jasa_before_delete //
-DROP TRIGGER IF EXISTS trg_pesanan_after_insert //
-DROP TRIGGER IF EXISTS trg_pesanan_after_update //
-DROP TRIGGER IF EXISTS trg_pesanan_after_delete //
-DROP TRIGGER IF EXISTS trg_pengguna_before_delete //
+DROP TRIGGER IF EXISTS trg_pengguna_after_insert $$
+DROP TRIGGER IF EXISTS trg_rekomendasi_after_insert $$
+DROP TRIGGER IF EXISTS trg_kategori_before_delete $$
+DROP TRIGGER IF EXISTS trg_jasa_after_insert $$
+DROP TRIGGER IF EXISTS trg_jasa_after_update $$
+DROP TRIGGER IF EXISTS trg_jasa_before_delete $$
+DROP TRIGGER IF EXISTS trg_pesanan_after_insert $$
+DROP TRIGGER IF EXISTS trg_pesanan_after_update $$
+DROP TRIGGER IF EXISTS trg_pesanan_after_delete $$
+DROP TRIGGER IF EXISTS trg_pengguna_before_delete $$
 
 CREATE TRIGGER trg_pengguna_after_insert
 AFTER INSERT ON pengguna FOR EACH ROW
@@ -25,9 +21,9 @@ BEGIN
   'pengguna',
   NEW.id_pengguna,
   'INSERT',
-  CONCAT('Pengguna baru terdaftar: ', NEW.nama, ' (', NEW.peran, ')')
+  CONCAT('Pengguna baru: ', NEW.nama, ' (', NEW.peran, ')')
  );
-END //
+END $$
 
 CREATE TRIGGER trg_rekomendasi_after_insert
 AFTER INSERT ON rekomendasi_ai FOR EACH ROW
@@ -37,9 +33,9 @@ BEGIN
   'rekomendasi_ai',
   NEW.id_rekomendasi,
   'INSERT',
-  CONCAT('Rekomendasi AI dibuat untuk Klien ID ', NEW.id_pengguna, ' -> Jasa ID ', NEW.id_jasa)
+  CONCAT('Rekomendasi klien ID ', NEW.id_pengguna, ' ke jasa ID ', NEW.id_jasa)
  );
-END //
+END $$
 
 CREATE TRIGGER trg_kategori_before_delete
 BEFORE DELETE ON kategori FOR EACH ROW
@@ -57,9 +53,9 @@ BEGIN
   'kategori',
   OLD.id_kategori,
   'DELETE',
-  CONCAT('Kategori ', OLD.nama_kategori, ' dihapus via Trigger bersama ', jml_jasa, ' jasa terkait.')
+  CONCAT('Kategori ', OLD.nama_kategori, ' dihapus bersama ', jml_jasa, ' jasa')
  );
-END //
+END $$
 
 CREATE TRIGGER trg_jasa_after_insert
 AFTER INSERT ON jasa FOR EACH ROW
@@ -69,9 +65,9 @@ BEGIN
   'jasa',
   NEW.id_jasa,
   'INSERT',
-  CONCAT('Jasa baru ditambahkan: ', NEW.nama_jasa, ' (Harga: Rp', NEW.harga, ') oleh Freelancer ID ', NEW.id_pengguna)
+  CONCAT('Jasa baru: ', NEW.nama_jasa, ' oleh freelancer ID ', NEW.id_pengguna)
  );
-END //
+END $$
 
 CREATE TRIGGER trg_jasa_after_update
 AFTER UPDATE ON jasa FOR EACH ROW
@@ -82,10 +78,10 @@ BEGIN
    'jasa',
    NEW.id_jasa,
    'UPDATE',
-   CONCAT('Jasa ID ', NEW.id_jasa, ' diperbarui: ', NEW.nama_jasa, ' (Harga: Rp', NEW.harga, ')')
+   CONCAT('Jasa ID ', NEW.id_jasa, ' diubah: ', NEW.nama_jasa, ' (Rp', NEW.harga, ')')
   );
  END IF;
-END //
+END $$
 
 CREATE TRIGGER trg_jasa_before_delete
 BEFORE DELETE ON jasa FOR EACH ROW
@@ -104,9 +100,9 @@ BEGIN
   'jasa',
   OLD.id_jasa,
   'DELETE',
-  CONCAT('Jasa ', OLD.nama_jasa, ' dihapus via Trigger bersama ', jml_pesanan, ' pesanan terkait.')
+  CONCAT('Jasa ', OLD.nama_jasa, ' dihapus bersama ', jml_pesanan, ' pesanan')
  );
-END //
+END $$
 
 CREATE TRIGGER trg_pesanan_after_insert
 AFTER INSERT ON pesanan FOR EACH ROW
@@ -116,9 +112,9 @@ BEGIN
   'pesanan',
   NEW.id_pesanan,
   'INSERT',
-  CONCAT('Pesanan baru dibuat oleh Klien ID ', NEW.id_pengguna, ' untuk Jasa ID ', NEW.id_jasa, ' (Total: Rp', NEW.total_harga, ')')
+  CONCAT('Pesanan baru klien ID ', NEW.id_pengguna, ' pada jasa ID ', NEW.id_jasa)
  );
-END //
+END $$
 
 CREATE TRIGGER trg_pesanan_after_update
 AFTER UPDATE ON pesanan FOR EACH ROW
@@ -129,7 +125,7 @@ BEGIN
    'pesanan',
    NEW.id_pesanan,
    'UPDATE',
-   CONCAT('Status pesanan berubah dari ', OLD.status, ' menjadi ', NEW.status)
+   CONCAT('Status pesanan diubah dari ', OLD.status, ' menjadi ', NEW.status)
   );
  END IF;
 
@@ -139,10 +135,10 @@ BEGIN
    'pesanan',
    NEW.id_pesanan,
    'UPDATE',
-   CONCAT('Klien memberikan rating ', NEW.skor_rating, ' untuk pesanan ID ', NEW.id_pesanan)
+   CONCAT('Rating ', NEW.skor_rating, ' diberikan untuk pesanan ID ', NEW.id_pesanan)
   );
  END IF;
-END //
+END $$
 
 CREATE TRIGGER trg_pesanan_after_delete
 AFTER DELETE ON pesanan FOR EACH ROW
@@ -152,9 +148,9 @@ BEGIN
   'pesanan',
   OLD.id_pesanan,
   'DELETE',
-  CONCAT('Pesanan ID ', OLD.id_pesanan, ' (status: ', OLD.status, ') dihapus dari database.')
+  CONCAT('Pesanan ID ', OLD.id_pesanan, ' dihapus')
  );
-END //
+END $$
 
 CREATE TRIGGER trg_pengguna_before_delete
 BEFORE DELETE ON pengguna FOR EACH ROW
@@ -188,8 +184,8 @@ BEGIN
   'pengguna',
   OLD.id_pengguna,
   'DELETE',
-  CONCAT('Pengguna ', OLD.nama, ' (', OLD.peran, ') dihapus via Trigger bersama ', jml_jasa, ' jasa dan ', jml_pesanan, ' pesanan terkait.')
+  CONCAT('Pengguna ', OLD.nama, ' dihapus bersama ', jml_jasa, ' jasa dan ', jml_pesanan, ' pesanan')
  );
-END //
+END $$
 
 DELIMITER ;
