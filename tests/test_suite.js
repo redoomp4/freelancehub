@@ -150,7 +150,7 @@ async function runTests() {
         const [resPes2] = await conn.query(`CALL membuat_pesanan(?, ?, DATE_ADD(CURRENT_DATE, INTERVAL 3 DAY))`, [klId, jasaId]);
         const pesId2 = resPes2[0][0].id_pesanan;
         cleanupLogRefIds.push(pesId2);
-        const flFinishErr = await expectRollback(() => conn.query(`CALL mengubah_status_pesanan(?, ?, 'Selesai')`, [pesId2, flId]));
+        const flFinishErr = await expectRollback(() => conn.query(`CALL mengkonfirmasi_pesanan(?, ?)`, [pesId2, flId]));
         recordResult('White-Box (Procedure)', 'WB-PR-11', 'double konfirmasi ditolak & freelancer ditolak menyelesaikan pesanan', doubleConfirmErr.ok && flFinishErr.ok);
 
         const unrelatedCancelErr = await expectRollback(() => conn.query(`CALL membatalkan_pesanan(?, 5)`, [pesId2]));
@@ -203,13 +203,13 @@ async function runTests() {
 
         await conn.query(`CALL menghapus_pengguna(?)`, [klId]);
 
-        const sqlBadLogin = await expectRollback(() => conn.query(`CALL login_pengguna('siti@gmail.com', 'salah')`));
-        await conn.query(`CALL login_pengguna('siti@gmail.com', '123456')`);
-        const [[loginVar]] = await conn.query(`SELECT @id_login AS id`);
-        await conn.query(`CALL logout_pengguna(4)`);
-        const [[logoutVar]] = await conn.query(`SELECT @id_login AS id`);
-        const dupLogoutErr = await expectRollback(() => conn.query(`CALL logout_pengguna(4)`));
-        recordResult('White-Box (Procedure)', 'WB-PR-10', 'login_pengguna & logout_pengguna SQL procedure branches', sqlBadLogin.ok && loginVar.id === 4 && logoutVar.id === null && dupLogoutErr.ok);
+        const [emailLookup] = await conn.query(`CALL mengambil_pengguna_by_email('siti@gmail.com')`);
+        const testJti = `jti-wb-${ts}`;
+        const [[revBefore]] = (await conn.query(`CALL cek_token_revoked(?)`, [testJti]))[0];
+        await conn.query(`CALL logout_token(?, 4, DATE_ADD(NOW(), INTERVAL 1 HOUR))`, [testJti]);
+        const [[revAfter]] = (await conn.query(`CALL cek_token_revoked(?)`, [testJti]))[0];
+        await conn.query(`DELETE FROM revoked_token WHERE jti = ?`, [testJti]);
+        recordResult('White-Box (Procedure)', 'WB-PR-10', 'mengambil_pengguna_by_email, logout_token & cek_token_revoked', emailLookup[0].length === 1 && revBefore.is_revoked === 0 && revAfter.is_revoked === 1);
 
         const [resTempKl] = await conn.query(`CALL membuat_akun(?, ?, '123456', 'Klien')`, ['Klien Cascade', `kl.casc.${ts}@gmail.com`]);
         const tempKlId = resTempKl[0][0].id_pengguna;

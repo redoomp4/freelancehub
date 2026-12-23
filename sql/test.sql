@@ -55,8 +55,6 @@ SET @id_kl = (SELECT id_pengguna FROM pengguna WHERE email = 'kl.ujicoba@gmail.c
 CALL mengambil_pengguna_by_email('kl.ujicoba@gmail.com');
 CALL mengambil_pengguna_by_id(@id_kl);
 CALL mengubah_pengguna(@id_kl, 'Klien Uji Edit', 'kl.ujicoba@gmail.com', '123456', '654321');
-CALL login_pengguna('kl.ujicoba@gmail.com', '654321');
-CALL logout_pengguna(@id_kl);
 CALL logout_token('jti-uji-sql-001', @id_kl, DATE_ADD(NOW(), INTERVAL 1 HOUR));
 CALL cek_token_revoked('jti-uji-sql-001');
 
@@ -65,7 +63,6 @@ SET @id_jasa = (SELECT id_jasa FROM jasa WHERE id_pengguna = @id_fl AND nama_jas
 CALL mengubah_jasa(@id_jasa, @id_fl, 1, 'Jasa Uji Full Edit', 'Deskripsi edit', 450000);
 CALL daftar_jasa_freelancer(@id_fl);
 CALL detail_jasa(@id_jasa);
-CALL mencari_jasa('Uji Full', 500000);
 CALL mencari_jasa_paginated('Uji Full', 500000, 10, 0);
 
 CALL rekomendasi_jasa_by_kategori(1);
@@ -92,7 +89,7 @@ CALL membuat_jasa(@id_fl, 1, 'Jasa Uji Kedua', 'Deskripsi jasa kedua', 250000);
 SET @id_jasa2 = (SELECT id_jasa FROM jasa WHERE id_pengguna = @id_fl AND nama_jasa = 'Jasa Uji Kedua' ORDER BY id_jasa DESC LIMIT 1);
 CALL membuat_pesanan(@id_kl, @id_jasa2, DATE_ADD(CURRENT_DATE, INTERVAL 5 DAY));
 SET @id_pes3 = (SELECT id_pesanan FROM pesanan WHERE id_pengguna = @id_kl AND id_jasa = @id_jasa2 ORDER BY id_pesanan DESC LIMIT 1);
-CALL mengubah_status_pesanan(@id_pes3, @id_kl, 'Dibatalkan');
+CALL membatalkan_pesanan(@id_pes3, @id_kl);
 CALL menghapus_jasa(@id_jasa2, @id_fl);
 
 CALL menghapus_pengguna(@id_fl);

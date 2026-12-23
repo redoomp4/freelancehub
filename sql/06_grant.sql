@@ -3,7 +3,6 @@ USE freelancehub;
 DROP USER IF EXISTS 'api_freelancer'@'localhost';
 CREATE USER 'api_freelancer'@'localhost' IDENTIFIED BY 'Rahasia123!';
 
-GRANT EXECUTE ON PROCEDURE freelancehub.mencari_jasa TO 'api_freelancer'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.mencari_jasa_paginated TO 'api_freelancer'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.detail_jasa TO 'api_freelancer'@'localhost';
 
@@ -53,7 +52,6 @@ GRANT EXECUTE ON PROCEDURE freelancehub.menghapus_pengguna TO 'klien_1'@'localho
 GRANT EXECUTE ON PROCEDURE freelancehub.logout_token TO 'klien_1'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.cek_token_revoked TO 'klien_1'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.daftar_kategori TO 'klien_1'@'localhost';
-GRANT EXECUTE ON PROCEDURE freelancehub.mencari_jasa TO 'klien_1'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.mencari_jasa_paginated TO 'klien_1'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.detail_jasa TO 'klien_1'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.mendapatkan_rekomendasi TO 'klien_1'@'localhost';
@@ -78,7 +76,6 @@ GRANT EXECUTE ON PROCEDURE freelancehub.menghapus_pengguna TO 'klien_2'@'localho
 GRANT EXECUTE ON PROCEDURE freelancehub.logout_token TO 'klien_2'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.cek_token_revoked TO 'klien_2'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.daftar_kategori TO 'klien_2'@'localhost';
-GRANT EXECUTE ON PROCEDURE freelancehub.mencari_jasa TO 'klien_2'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.mencari_jasa_paginated TO 'klien_2'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.detail_jasa TO 'klien_2'@'localhost';
 GRANT EXECUTE ON PROCEDURE freelancehub.mendapatkan_rekomendasi TO 'klien_2'@'localhost';

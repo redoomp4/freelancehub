@@ -17,7 +17,7 @@ BEGIN
   VALUES (
    TRIM(nama_baru),
    TRIM(email_baru),
-   IF(kata_sandi_baru LIKE '$2a$%' OR kata_sandi_baru LIKE '$2b$%', kata_sandi_baru, SHA2(kata_sandi_baru,256)),
+   IF(kata_sandi_baru LIKE '$2%', kata_sandi_baru, SHA2(kata_sandi_baru,256)),
    peran_baru
   );
   COMMIT;
@@ -25,19 +25,6 @@ BEGIN
  ELSE
   ROLLBACK;
  END IF;
-END $$
-
-DROP PROCEDURE IF EXISTS mencari_jasa $$
-CREATE PROCEDURE mencari_jasa(IN kata_kunci VARCHAR(150), IN batas_harga DECIMAL(15,2))
-BEGIN
- SELECT *
- FROM view_daftar_jasa
- WHERE (kata_kunci IS NULL OR TRIM(kata_kunci) = ''
-     OR nama_jasa LIKE CONCAT('%',TRIM(kata_kunci),'%')
-     OR deskripsi LIKE CONCAT('%',TRIM(kata_kunci),'%')
-     OR nama_kategori LIKE CONCAT('%',TRIM(kata_kunci),'%'))
-   AND (batas_harga IS NULL OR harga <= batas_harga)
- ORDER BY harga;
 END $$
 
 DROP PROCEDURE IF EXISTS mencari_jasa_paginated $$
@@ -87,16 +74,13 @@ DROP PROCEDURE IF EXISTS mendapatkan_rekomendasi $$
 CREATE PROCEDURE mendapatkan_rekomendasi(IN id_klien INT, IN kategori_pilihan INT)
 BEGIN
  DECLARE jasa_terpilih INT DEFAULT NULL;
- DECLARE rata_rating DECIMAL(3,2) DEFAULT NULL;
 
  START TRANSACTION;
 
- SELECT j.id_jasa, AVG(p.skor_rating) INTO jasa_terpilih, rata_rating
- FROM jasa j
- LEFT JOIN pesanan p ON p.id_jasa = j.id_jasa AND p.status = 'Selesai'
- WHERE j.id_kategori = kategori_pilihan
- GROUP BY j.id_jasa
- ORDER BY AVG(p.skor_rating) DESC, j.harga ASC, j.id_jasa ASC
+ SELECT id_jasa INTO jasa_terpilih
+ FROM view_performa_jasa
+ WHERE id_kategori = kategori_pilihan
+ ORDER BY rata_rata_rating DESC, harga ASC, id_jasa ASC
  LIMIT 1;
 
  IF cek_klien(id_klien) = 1 AND jasa_terpilih IS NOT NULL THEN
@@ -282,36 +266,6 @@ BEGIN
  END IF;
 END $$
 
-DROP PROCEDURE IF EXISTS mengubah_status_pesanan $$
-CREATE PROCEDURE mengubah_status_pesanan(
- IN nomor_pesanan INT, IN id_pelaku INT, IN status_baru VARCHAR(20))
-BEGIN
- DECLARE status_sekarang VARCHAR(20) DEFAULT NULL;
- DECLARE id_klien_pesanan INT;
- DECLARE id_freelancer_jasa INT;
-
- START TRANSACTION;
-
- SELECT ps.status, ps.id_pengguna, j.id_pengguna
- INTO status_sekarang, id_klien_pesanan, id_freelancer_jasa
- FROM pesanan ps
- JOIN jasa j ON j.id_jasa = ps.id_jasa
- WHERE ps.id_pesanan = nomor_pesanan
- FOR UPDATE;
-
- IF status_sekarang = 'Diproses'
-    AND status_baru IN ('Selesai','Dibatalkan')
-    AND id_pelaku IN (id_klien_pesanan, id_freelancer_jasa)
-    AND (status_baru <> 'Selesai' OR id_pelaku = id_klien_pesanan) THEN
-  UPDATE pesanan SET status = status_baru
-  WHERE id_pesanan = nomor_pesanan AND status = 'Diproses';
-  COMMIT;
-  SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
- ELSE
-  ROLLBACK;
- END IF;
-END $$
-
 DROP PROCEDURE IF EXISTS menghapus_pesanan $$
 CREATE PROCEDURE menghapus_pesanan(IN nomor_pesanan INT, IN id_klien INT)
 BEGIN
@@ -381,18 +335,12 @@ BEGIN
     AND cek_format_email(email_baru) = 1
     AND NOT EXISTS (SELECT 1 FROM pengguna WHERE email = TRIM(email_baru) AND id_pengguna <> id_target)
     AND (sandi_baru IS NULL
-         OR sandi_baru LIKE '$2a$%' OR sandi_baru LIKE '$2b$%'
-         OR (sandi_lama IS NOT NULL AND hash_tersimpan = SHA2(sandi_lama,256)
-             AND TRIM(sandi_baru) <> '' AND CHAR_LENGTH(sandi_baru) >= 6
-             AND BINARY sandi_baru <> BINARY sandi_lama)) THEN
+         OR sandi_baru LIKE '$2%'
+         OR (hash_tersimpan = SHA2(sandi_lama,256) AND CHAR_LENGTH(TRIM(sandi_baru)) >= 6)) THEN
   UPDATE pengguna
   SET nama = TRIM(nama_baru),
       email = TRIM(email_baru),
-      kata_sandi = IF(
-       sandi_baru IS NULL,
-       kata_sandi,
-       IF(sandi_baru LIKE '$2a$%' OR sandi_baru LIKE '$2b$%', sandi_baru, SHA2(sandi_baru,256))
-      )
+      kata_sandi = IF(sandi_baru IS NULL, kata_sandi, IF(sandi_baru LIKE '$2%', sandi_baru, SHA2(sandi_baru,256)))
   WHERE id_pengguna = id_target;
   COMMIT;
   SELECT *,
@@ -427,36 +375,6 @@ BEGIN
   SELECT * FROM view_status_pesanan WHERE id_pesanan = nomor_pesanan;
  ELSE
   ROLLBACK;
- END IF;
-END $$
-
-DROP PROCEDURE IF EXISTS login_pengguna $$
-CREATE PROCEDURE login_pengguna(IN email_login VARCHAR(150), IN sandi_login VARCHAR(255))
-BEGIN
- DECLARE id_ditemukan INT DEFAULT NULL;
- DECLARE hash_tersimpan VARCHAR(255) DEFAULT NULL;
-
- SELECT id_pengguna, kata_sandi INTO id_ditemukan, hash_tersimpan
- FROM view_login_pengguna
- WHERE email = TRIM(email_login)
- LIMIT 1;
-
- IF email_login IS NOT NULL AND TRIM(email_login) <> ''
-    AND sandi_login IS NOT NULL AND sandi_login <> ''
-    AND id_ditemukan IS NOT NULL AND hash_tersimpan = SHA2(sandi_login,256) THEN
-  SET @id_login = id_ditemukan;
-  SELECT *
-  FROM view_daftar_pengguna
-  WHERE id_pengguna = id_ditemukan;
- END IF;
-END $$
-
-DROP PROCEDURE IF EXISTS logout_pengguna $$
-CREATE PROCEDURE logout_pengguna(IN id_target INT)
-BEGIN
- IF id_target IS NOT NULL AND cek_pengguna_ada(id_target) = 1 AND @id_login = id_target THEN
-  SET @id_login = NULL;
-  SELECT id_target AS id_pengguna_logout;
  END IF;
 END $$
 
@@ -590,16 +508,12 @@ CREATE PROCEDURE mencari_pesanan_freelancer(
 BEGIN
  IF p_id_freelancer IS NOT NULL AND cek_freelancer(p_id_freelancer) = 1
     AND (status_pesanan IS NULL OR cek_status_pesanan_valid(status_pesanan) = 1) THEN
-  SELECT ps.id_pesanan, ps.id_pengguna AS id_klien, u.nama AS nama_klien,
-         ps.id_jasa, j.nama_jasa, ps.tanggal_pesan, ps.batas_waktu,
-         ps.total_harga, ps.skor_rating, ps.status
-  FROM pesanan ps
-  JOIN pengguna u ON u.id_pengguna = ps.id_pengguna
-  JOIN jasa j ON j.id_jasa = ps.id_jasa
-  WHERE j.id_pengguna = p_id_freelancer
-    AND (kata_kunci IS NULL OR j.nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
-    AND (status_pesanan IS NULL OR ps.status = status_pesanan)
-  ORDER BY ps.tanggal_pesan DESC, ps.id_pesanan DESC;
+  SELECT *
+  FROM view_status_pesanan
+  WHERE id_freelancer = p_id_freelancer
+    AND (kata_kunci IS NULL OR nama_jasa LIKE CONCAT('%', kata_kunci, '%'))
+    AND (status_pesanan IS NULL OR status = status_pesanan)
+  ORDER BY tanggal_pesan DESC, id_pesanan DESC;
  END IF;
 END $$
 

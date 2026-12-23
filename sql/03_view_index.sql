@@ -33,8 +33,8 @@ JOIN pengguna f ON f.id_pengguna = j.id_pengguna;
 
 CREATE OR REPLACE VIEW view_status_pesanan AS
 SELECT ps.id_pesanan, ps.id_pengguna AS id_klien, u.nama AS nama_klien,
-       ps.id_jasa, j.nama_jasa, ps.tanggal_pesan, ps.batas_waktu,
-       ps.total_harga, ps.skor_rating, ps.status
+       j.id_pengguna AS id_freelancer, ps.id_jasa, j.nama_jasa,
+       ps.tanggal_pesan, ps.batas_waktu, ps.total_harga, ps.skor_rating, ps.status
 FROM pesanan ps
 JOIN pengguna u ON u.id_pengguna = ps.id_pengguna
 JOIN jasa j ON j.id_jasa = ps.id_jasa;
